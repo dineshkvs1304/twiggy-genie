@@ -27,6 +27,7 @@ WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "do": 2, "teen": 3}
 
 def local_search(text):
     text = text.replace(",", " ").replace("₹", " ").strip(" .!")
+    text = re.sub(r"^(?:please\s+)?(?:find|show)(?:\s+me)?\s+", "", text)
     args = {"avoid": []}
     for field, pattern in [
         ("budget", r"\b(?:under|below|within|up to|budget of)\s+(\d+)\b(?!\s*min)"),
