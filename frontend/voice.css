@@ -1,0 +1,64 @@
+.voice-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 9px 0;
+}
+.voice-controls button,
+.voice-controls select {
+  font-size: 13px;
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  white-space: nowrap;
+}
+.voice-controls select {
+  flex: 1;
+  min-width: 0;
+}
+#listen {
+  color: #ae350c;
+  background: var(--peach);
+  border-color: #ffc4a9;
+}
+#listen.recording {
+  background: #b62c20;
+  color: white;
+}
+#readback[aria-pressed="true"] {
+  color: #126441;
+  background: #eef9ef;
+}
+#speech-status {
+  font-size: 12px;
+  line-height: 1.3;
+  color: #655951;
+  overflow-wrap: anywhere;
+  max-height: 3.9em;
+  overflow: auto;
+}
+#actions:has(.voice-controls) {
+  max-height: 55dvh;
+  overflow: auto;
+}
+@media (max-width: 380px) {
+  .voice-controls {
+    gap: 4px;
+  }
+  .voice-controls button,
+  .voice-controls select {
+    font-size: 12px;
+    padding: 8px 6px;
+  }
+  #actions:has(.voice-controls) {
+    padding: 10px 12px;
+  }
+}
+.voice-controls {display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:5px}
+.voice-controls button,.voice-controls select {font-size:12px;padding:9px 7px;gap:4px}
+#wake {background:#26211e;color:white}
+#wake[aria-pressed=true]{background:#ad2925}
+@media(max-width:435px){
+ .voice-controls{grid-template-columns:1fr 1fr}
+ .voice-controls button,.voice-controls select{padding:6px}
+}

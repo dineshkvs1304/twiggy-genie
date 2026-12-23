@@ -1,0 +1,157 @@
+#modes {
+  display: flex;
+  gap: 22px;
+  border-bottom: 1px solid var(--line);
+  margin: -6px 0 22px;
+}
+#modes button {
+  padding: 10px 0 14px;
+  border-radius: 0;
+  border-bottom: 3px solid transparent;
+  color: #73685f;
+}
+#modes button.selected {
+  color: #b13a0e;
+  border-color: var(--hot);
+}
+#results.dish-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
+}
+.dish-tile {
+  padding: 19px;
+  border: 1px solid var(--line);
+  border-radius: 19px;
+  display: flex;
+  flex-direction: column;
+}
+.dish-tile h3 {
+  margin: 8px 0;
+}
+.dish-tile .row {
+  margin-top: auto;
+  padding-top: 16px;
+}
+.more {
+  grid-column: 1/-1;
+  justify-self: center;
+}
+.details,
+.allergens {
+  font-size: 13px;
+  color: #615851;
+  display: block;
+  margin: 6px 0;
+}
+.diet {
+  font-weight: 700;
+  color: #9a3723;
+  text-transform: capitalize;
+}
+.green {
+  color: #137047;
+}
+#basket {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #211b18;
+  color: white;
+  box-shadow: 0 7px 24px #37211530;
+  padding: 15px 25px;
+  border-radius: 32px;
+  white-space: nowrap;
+}
+#basket[hidden] {
+  display: none;
+}
+#basket:hover {
+  background: #43312a;
+}
+footer {
+  padding-bottom: 60px;
+}
+.menu-head,
+.swap-from,
+.budget {
+  border-radius: 15px;
+  padding: 17px;
+  background: var(--peach);
+  margin-bottom: 12px;
+  font-weight: 700;
+}
+.menu-head small,
+.swap-from small,
+.budget small {
+  margin-top: 6px;
+  display: block;
+  color: #75523a;
+}
+#menu-controls {
+  position: sticky;
+  top: -22px;
+  background: white;
+  padding: 10px 0;
+}
+#menu-controls .row {
+  margin: 10px 0 0;
+}
+#menu-controls select {
+  font-size: 14px;
+  padding: 9px;
+  flex: 1;
+}
+#menu-controls button {
+  padding: 10px 12px;
+  font-size: 14px;
+  white-space: nowrap;
+  border-radius: 12px;
+}
+#menu-controls .on {
+  border: 1px solid #ef8d66;
+}
+.line .step,
+.line > .on {
+  flex: none;
+}
+.swap-links {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.swap-links button,
+.clear {
+  padding: 4px 0;
+  color: #b13a0e;
+  font-size: 13px;
+}
+.budget {
+  margin-top: 18px;
+}
+.budget progress {
+  accent-color: var(--hot);
+  width: 100%;
+  height: 10px;
+}
+@media (max-width: 400px) {
+  #modes button {
+    font-size: 14px;
+  }
+  #content {
+    padding: 16px;
+  }
+  #menu-controls {
+    top: -16px;
+  }
+  #menu-controls button {
+    font-size: 12px;
+    padding: 9px 8px;
+  }
+  .swap-links {
+    gap: 3px 9px;
+  }
+  .step button {
+    padding: 8px;
+  }
+}

@@ -1,0 +1,96 @@
+.welcome {
+  margin-top: 22px;
+  padding: 24px 18px;
+  border-radius: 18px;
+  background: linear-gradient(140deg, #fff4e7, #ffeadc);
+}
+.welcome h3 {
+  font-size: 25px;
+  margin: 12px 0 4px;
+  letter-spacing: -0.8px;
+}
+.welcome p {
+  color: #71503b;
+  font-size: 14px;
+}
+.prompts,
+.decision {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0;
+}
+.prompts .outline {
+  padding: 8px 12px;
+  font-size: 13px;
+  background: white;
+  color: #923310;
+  border-color: #efc6ae;
+}
+.prompts .outline:hover {
+  background: #fff5ec;
+}
+.pick {
+  border-radius: 16px;
+  padding: 16px 17px;
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  box-shadow: 0 4px 12px #563a1310;
+}
+.pick h3 {
+  font-size: 18px;
+  margin: 6px 0;
+}
+.pick .row {
+  margin-top: 10px;
+}
+.pick button,
+.decision button {
+  padding: 10px 16px;
+  font-size: 14px;
+}
+.activity,
+.live-steps {
+  color: #6c625a;
+  font-size: 13px;
+  margin: 16px 0 9px;
+}
+.activity summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.activity .trace,
+.live-steps .trace {
+  padding: 4px 10px;
+  border-left: 2px solid #ed9a76;
+  overflow-wrap: anywhere;
+}
+.activity .trace:first-of-type {
+  margin-top: 10px;
+}
+.bubble:empty {
+  display: none;
+}
+#panel:has(.chatbar) .top {
+  background: #fff9f4;
+}
+#panel:has(.chatbar) #content {
+  scroll-padding-top: 18px;
+}
+#panel:has(.chatbar) #actions {
+  padding-bottom: max(10px, env(safe-area-inset-bottom));
+}
+@media (max-height: 560px) {
+  #panel:has(.chatbar) .top {
+    padding: 6px 16px;
+  }
+  #panel:has(.chatbar) #actions {
+    padding: 4px 12px;
+  }
+  #summary {
+    max-height: 9vh;
+  }
+  .chatbar {
+    margin: 4px 0;
+  }
+}

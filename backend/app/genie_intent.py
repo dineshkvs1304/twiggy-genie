@@ -1,0 +1,136 @@
+"""Parse supported requests locally. The optional model can only propose a search."""
+import json
+import os
+import re
+
+import httpx
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class Search(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    query: str = Field(max_length=100)
+    quantity: int = Field(default=1, ge=1, le=99)
+    budget: int | None = Field(default=None, ge=1, le=100000)
+    minutes: int | None = Field(default=None, ge=1, le=300)
+    spicy: bool = False
+    veg: bool = False
+    jain: bool = False
+    avoid: list[str] = Field(default_factory=list, max_length=10)
+
+
+ALIASES = {"milk": "dairy", "peanuts": "peanut", "groundnut": "peanut",
+           "soya": "soy", "eggs": "egg", "tree nuts": "tree_nut"}
+TAGS = {"peanut", "shellfish", "dairy", "egg", "soy", "gluten", "tree_nut"}
+WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "do": 2, "teen": 3}
+
+
+def local_search(text):
+    text = text.replace(",", " ").replace("₹", " ").strip(" .!")
+    args = {"avoid": []}
+    for field, pattern in [
+        ("budget", r"\b(?:under|below|within|up to|budget of)\s+(\d+)\b(?!\s*min)"),
+        ("minutes", r"\b(?:(?:that arrives |delivered )?(?:in|within|under) )?(\d+)\s*min(?:ute)?s?\b"),
+    ]:
+        match = re.search(pattern, text)
+        if match:
+            args[field] = int(match[1])
+            text = text[:match.start()] + " " + text[match.end():]
+    tags = "|".join(sorted(TAGS | ALIASES.keys(), key=len, reverse=True))
+    def exclude(match):
+        tag = match[1] or match[2]
+        args["avoid"].append(ALIASES.get(tag, tag))
+        return " "
+    text = re.sub(rf"\b(?:i am allergic to |without |no )({tags})\b|\b({tags})[ -]free\b", exclude, text)
+    for key, pattern in [("spicy", "spicy|teekha|tikha"), ("veg", "veg|vegetarian"), ("jain", "jain")]:
+        if re.search(rf"\b({pattern})\b", text):
+            args[key] = True
+            text = re.sub(rf"\b({pattern})\b", " ", text)
+    text = re.sub(r"\b(order from|order|add|get me|i want|i am|please|something|whatever they recommend|for the office|a|food|dinner|lunch|light|chahiye)\b", " ", text)
+    text = " ".join(text.split())
+    number = re.match(r"^(\d+|one|two|three|four)\b", text) or re.search(r"for (\d+|one|two|three|four)$", text)
+    if number:
+        args["quantity"] = WORDS.get(number[1], number[1])
+        args["quantity"] = int(args["quantity"])
+        text = (text[:number.start()] + text[number.end():]).strip()
+    text = text.replace("biryanis", "biryani")
+    if text in {"nice", "good", "anything"} or (not text and not set(args).difference({"avoid","quantity"})):
+        return None
+    if re.search(r"\b(no|without|not|except|avoid|allergic|ignore|instead|don't|cancel|never|free)\b", text):
+        return None
+    return Search(query=text, **args)
+
+
+async def read_tool(response):
+    """Assemble one complete tool call. Discard partial or parallel requests."""
+    name, arguments, finished = "", "", False
+    async for line in response.aiter_lines():
+        if not line.startswith("data:"):
+            continue
+        raw = line[5:].strip()
+        if raw == "[DONE]":
+            if finished and name == "find_food":
+                return Search.model_validate_json(arguments)
+            return None
+        chunk = json.loads(raw)
+        if "error" in chunk:
+            return None
+        choices = chunk["choices"]
+        if not choices:
+            continue
+        if len(choices) != 1 or finished:
+            return None
+        choice = choices[0]
+        for part in choice["delta"].get("tool_calls") or []:
+            if part["index"] != 0:
+                return None
+            function = part["function"]
+            name += function.get("name") or ""
+            arguments += function.get("arguments") or ""
+            if len(arguments) > 4096 or len(name) > 32:
+                return None
+        if choice.get("finish_reason"):
+            if choice["finish_reason"] != "tool_calls":
+                return None
+            finished = True
+    return None
+
+
+async def suggest(message, *, stream=False):
+    key = os.getenv("GROQ_API_KEY")
+    if not key:
+        return None
+    tool = dict(name="find_food", description="Extract food search constraints. Use singular dish names.",
+                parameters=Search.model_json_schema())
+    body = dict(model=os.getenv("TWIGGY_MODEL", "openai/gpt-oss-20b"),
+                messages=[dict(role="system", content="Extract one food request. Preserve budget, allergies, diet and ETA. Use English catalogue terms. Never order."),
+                          dict(role="user", content=message)],
+                tools=[dict(type="function", function=tool)], tool_choice="required")
+    try:
+        async with httpx.AsyncClient(timeout=10, trust_env=False) as client:
+            url = "https://api.groq.com/openai/v1/chat/completions"
+            headers = {"Authorization": "Bearer " + key}
+            if stream:
+                body.update(stream=True, parallel_tool_calls=False)
+                async with client.stream("POST", url, headers=headers, json=body) as response:
+                    return await read_tool(response.raise_for_status())
+            response = await client.post(url, headers=headers, json=body)
+        calls = response.raise_for_status().json()["choices"][0]["message"]["tool_calls"]
+        if len(calls) == 1 and calls[0]["function"]["name"] == "find_food":
+            return Search.model_validate_json(calls[0]["function"]["arguments"])
+    except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError, AttributeError):
+        return None
+
+
+def spoken_request(text):
+    """Normalize speech variations after processing literal checkout replies."""
+    text = text.rstrip("?.!।")
+    text = re.sub(r"(?<=\d),(?=\d{3}\b)", "", text)
+    text = re.sub(r"^(?:please )?(?:can|could|would) you (?:please )?", "", text)
+    text = re.sub(r"^(?:i'd like|i would like|bring me|can i get|can i have) ", "i want ", text)
+    text = re.sub(r"\b(?:for )?(?:less than|cheaper than|not more than|at most|no more than|under)\b\s*", "under ", text)
+    text = re.sub(r"\b(?:inr|rs\.?)\s*(?=\d)", "", text)
+    text = re.sub(r"(?<=\d)\s*(?:rupees?|bucks|rs)\b", "", text)
+    text = re.sub(r"\b(dosa|idli|biryani|roll|samosa|pizza|burger|custard|paratha)s\b", r"\1", text)
+    text = re.sub(r"^(?:yes|haan) but (?:change|make) it (?:to )?", "make it ", text)
+    return re.sub(r"^(?:actually |instead )?(?:change|make) (?:it|that) (?:to )?", "make it ", text)

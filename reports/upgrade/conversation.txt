@@ -1,0 +1,30 @@
+Can you get me two masala dosas for less than 500 rupees? -> no_match 2 portions start at ₹544. You have ₹500 available. Try a smaller quantity or another dish.
+Could you get me two masala dosas under ₹600? -> preview 2 × Mysore Masala Dosa (Regular) · ₹544 · 18 min. Place this simulated order? Reply yes or no.
+yes but change it to one -> preview 1 × Mysore Masala Dosa (Regular) · ₹272 · 18 min. Place this simulated order? Reply yes or no.
+order fruit custard -> preview 1 × Fruit Custard (Special) · ₹148 · 22 min. Place this simulated order? Reply yes or no.
+add masala dosa -> preview 1 × Fruit Custard (Special), 1 × Mysore Masala Dosa (Special) · ₹489 · 22 min. Place this simulated order? Reply yes or no.
+make it two -> clarify Which dish should I change? Fruit Custard (Special) or Mysore Masala Dosa (Special)
+fruit custard -> preview 2 × Fruit Custard (Special), 1 × Mysore Masala Dosa (Special) · ₹637 · 22 min. Place this simulated order? Reply yes or no.
+remove it -> clarify Which dish should I change? Fruit Custard (Special) or Mysore Masala Dosa (Special)
+dosa -> preview 2 × Fruit Custard (Special) · ₹296 · 22 min. Place this simulated order? Reply yes or no.
+build a meal under 400 -> meal 1 × Dabeli (Large) from Urban Junction 109 · ₹92
+1 × Gulab Jamun (Regular) from Dosa Junction 7 · ₹148
+₹240 for these items · ₹160 left. Add all to cart?
+add both -> preview 1 × Gulab Jamun (Regular), 1 × Dabeli (Large) · ₹240 · 22 min. Place this simulated order? Reply yes or no.
+no -> stopped Checkout stopped. Your cart is unchanged.
+yes -> clarify There is no active preview. What would you like to order?
+order 2 fruit custards and 1 masala dosa under 600 -> meal 2 × Fruit Custard from Desi Cafe 55 · ₹200
+1 × Mysore Masala Dosa (Regular) from Sweet Corner 85 · ₹272
+₹472 for these items · ₹128 left. Add all to cart?
+add all -> preview 2 × Fruit Custard, 1 × Mysore Masala Dosa (Regular) · ₹472 · 38 min. Place this simulated order? Reply yes or no.
+add all -> clarify That meal is no longer active. What should I find?
+order fruit custard and masala dosa -> no_match I couldn't fit all the items within your limits. Nothing changed.
+show me dosa -> suggestion 1 × Mysore Masala Dosa (Special) for ₹341. Reply “add it” for this pick or select an option.
+compare them -> suggestion Lowest price: Mysore Masala Dosa (Regular) at ₹272. Fastest: Mysore Masala Dosa (Special) in 16 min. These picks fit your saved diet, allergen filters and remaining budget.
+fastest -> suggestion Option 1, Mysore Masala Dosa (Special), is the fastest pick.
+add the cheapest -> preview 1 × Mysore Masala Dosa (Regular) · ₹272 · 18 min. Place this simulated order? Reply yes or no.
+build a meal under 400 -> meal 1 × Dabeli (Large) from Urban Junction 109 · ₹92
+1 × Gulab Jamun (Regular) from Dosa Junction 7 · ₹148
+₹240 for these items · ₹160 left. Add all to cart?
+add all -> clarify That meal is no longer active. What should I find?
+CONVERSATION CHECKS PASSED

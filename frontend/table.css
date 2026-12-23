@@ -1,0 +1,70 @@
+:root {--ink:#2c211c;--hot:#df441b;--line:#ede5de}
+body {background:#fffcf8}
+nav {height:76px}
+header {background:#fffefa}
+.logo {letter-spacing:-2px}
+nav .primary {border-radius:24px}
+.search {border:1px solid var(--line);background:#fbf8f4;border-radius:30px}
+#hero {
+  color:#fff9ef;
+  background:radial-gradient(ellipse at 0 120%,#633023,transparent 54%),#241616;
+  margin:24px 0 0;
+  isolation:isolate;
+}
+#hero:after {
+  inset:0 0 0 40%;
+  background:url(images/8.webp) 50% 50% /cover;
+  mask-image:linear-gradient(90deg,transparent,#000 35%);
+}
+.intro {padding:32px 4% 26px;width:56%}
+#hero .eyebrow {color:#ffd6ab;font-size:11px;letter-spacing:2px}
+#hero h1 {font-size:clamp(35px,4.5vw,62px);font-weight:750;letter-spacing:-.06em;margin:7px 0 3px}
+#hero em {font:italic 1.08em Georgia,serif;letter-spacing:-.055em;color:#ffbe83}
+#hero p {color:#f3dbcf}
+#ask {border-radius:40px;margin-top:18px;color:var(--ink);padding:5px 6px 5px 20px}
+#ask button {border-radius:50%}
+.voice-links {display:flex;gap:9px;margin:13px 0 8px}
+.voice-links button {padding:8px 14px;border:1px solid #ffffff50;border-radius:24px;font-size:14px;background:#ffffff0d}
+.voice-links button:hover {background:#ffffff26}
+.wave {color:#ffc389;font-weight:950;font-size:16px}
+.disclosure {color:#ead3c7;font-size:11px;display:block}
+#categories {display:flex;justify-content:space-between;gap:16px;overflow:auto;padding:25px 1% 24px;margin:0 0 24px;border-bottom:1px solid var(--line);scrollbar-width:thin}
+.category {flex:none;flex-direction:column;font-size:14px;padding:0 4px;gap:7px}
+.category img {width:clamp(70px,6vw,86px);aspect-ratio:1;border-radius:50%;object-fit:cover;border:3px solid #fff;box-shadow:0 4px 13px #4b25191f;transition:transform .2s}
+.category:is(:hover,[aria-pressed=true]) {background:none;color:#aa3910}
+.category[aria-pressed=true] img {outline:2px solid var(--hot)}
+.category:hover img {transform:translateY(-3px)}
+#filters {margin:12px 0 17px}
+#filters button {background:white}
+#filters button.on {background:#fff0e4}
+#results article {border:1px solid var(--line);background:white;border-radius:19px;overflow:hidden;box-shadow:0 4px 16px #55291407}
+.card .row,.card .meta {padding-inline:13px}
+.card .meta {padding-bottom:14px}
+.photo {border-radius:0}
+.card:focus-visible {outline-offset:-3px}
+.pick-label {color:#a43d17;font-size:12px;font-weight:750;margin-bottom:5px}
+#panel:has(.chatbar) .top {background:#301e1b;color:#fff8ee}
+#panel:has(.chatbar) .top button:hover {background:#ffffff1f}
+#panel:has(.chatbar) .top h2:before {content:"✦";margin-right:9px;color:#ffb976}
+.welcome {background:linear-gradient(120deg,#ffeedc,#fff8ed);border:1px solid #f4deca}
+@media(max-width:760px){
+ nav {height:auto}
+ #hero {margin-top:14px}
+ #hero:after {left:38%;bottom:18%;mask-image:linear-gradient(90deg,transparent,#000 60%),linear-gradient(0deg,transparent,#000 54%);mask-composite:intersect}
+ .intro {width:100%;padding:20px 16px 15px}
+ #hero h1 {font-size:36px;line-height:.99;margin:11px 0}
+ #hero p {font-size:14px;max-width:190px}
+ #hero .eyebrow {font-size:9px;letter-spacing:1px}
+ #ask {padding:4px 5px 4px 13px;margin-top:15px}
+ #ask input {font-size:14px}
+ .voice-links {margin-top:10px;gap:6px}
+ .voice-links button {font-size:12px;padding:7px 10px;gap:6px}
+ .disclosure {font-size:10px;max-width:310px}
+ #categories {margin-bottom:18px;padding:17px 2px 14px;gap:9px}
+ .category {font-size:12px}
+ .category img {width:60px}
+ .card .row,.card .meta {padding-inline:8px}
+ .card .meta span {white-space:normal;text-align:left}
+ .card .meta {padding-bottom:9px}
+}
+@media(prefers-reduced-motion:reduce){.category img,.photo img{transition:none}}

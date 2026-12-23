@@ -1,0 +1,14 @@
+{
+  "name": "twiggy-mcp-check",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node verify.mjs",
+    "inspect": "mcp-inspector",
+    "demo": "node verify.mjs --demo"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/inspector": "2.20.0",
+    "@modelcontextprotocol/sdk": "1.32.3"
+  }
+}

@@ -1,0 +1,2 @@
+-r requirements-auth.txt
+mcp==1.29.0

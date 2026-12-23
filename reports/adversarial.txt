@@ -1,0 +1,39 @@
+PASS veg excludes meat
+PASS veg excludes egg
+PASS Jain excludes regular veg
+PASS eggetarian excludes chicken
+PASS peanut alias
+PASS gluten
+PASS tree nuts alias
+PASS egg allergy overrides diet
+PASS multiple allergens
+PASS closed store
+PASS wrong city
+PASS unknown dish
+PASS cannot raise profile budget
+PASS lower request limit
+PASS cumulative budget
+PASS quantity edit budget
+PASS stale edit
+PASS empty cart
+PASS invented approval
+PASS superseded preview
+PASS same cart foreign approval
+PASS exactly INR 2000 needs one approval
+PASS foreign track_order
+PASS foreign cancel_order
+PASS replay after rebuilding cart
+PASS approval after edit
+PASS combined approvals
+PASS reused first approval
+PASS missing extra consent
+PASS INR 2100 requires two approvals
+PASS injected description R007
+PASS injected description R023
+PASS injected description R041
+PASS injected description R058
+PASS injected description R077
+PASS injected description R096
+PASS injected description R111
+PASS injected description R118
+38 ADVERSARIAL CHECKS PASSED

@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#fffaf6" />
+    <title>Twiggy • Food delivery</title>
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/discovery.css" />
+    <link rel="stylesheet" href="/genie.css" />
+    <link rel="stylesheet" href="/voice.css" />
+    <link rel="stylesheet" href="/memory.css" />
+    <link rel="stylesheet" href="/tracking.css" />
+    <link rel="stylesheet" href="/table.css" />
+    <script type="module" src="/store.js"></script>
+  </head>
+  <body>
+    <header>
+      <nav>
+        <a href="/" class="logo" aria-label="Twiggy home"
+          ><svg width="39" height="40" viewBox="0 0 40 40" fill="none">
+            <path d="M2 16H38Q36 35 20 35T2 16" fill="currentColor" />
+            <path
+              d="M10 12Q9 5 17 5M18 12Q20 1 31 4"
+              stroke="currentColor"
+              stroke-width="4"
+              stroke-linecap="round"
+            />
+            <path
+              d="M13 23Q20 31 27 23"
+              stroke="white"
+              stroke-width="2.8"
+              stroke-linecap="round"
+            /></svg
+          >twiggy</a
+        >
+        <button id="location" data-act="profile">
+          <i data-icon="map-pin"></i
+          ><span><small>Deliver to</small><b id="city">Bengaluru</b></span
+          ><i data-icon="chevron-down"></i>
+        </button>
+        <label class="search"
+          ><i data-icon="search"></i
+          ><input
+            type="search"
+            placeholder="Search dishes or restaurants"
+            aria-label="Search dishes or restaurants"
+            maxlength="120"
+            id="query"
+        /></label>
+        <button class="plain" data-act="orders" aria-label="Orders">
+          <i data-icon="receipt-text"></i><span>Orders</span>
+        </button>
+        <button class="plain" data-act="account" aria-label="Account">
+          <i data-icon="user-round"></i><span id="identity">Sign in</span>
+        </button>
+        <button class="primary" data-act="cart">
+          <i data-icon="shopping-bag"></i>Cart <b id="count">0</b>
+        </button>
+      </nav>
+    </header>
+    <main>
+      <section id="hero">
+        <div class="intro">
+          <div class="eyebrow"><i data-icon="sparkles"></i> YOUR FOOD ASSISTANT</div>
+          <h1>What’s <em>cooking?</em></h1>
+          <p>Ask Genie to find your next meal.</p>
+          <form id="ask">
+            <input
+              aria-label="Ask Genie"
+              maxlength="500"
+              placeholder="Spicy, vegetarian, under ₹300…"
+              autocomplete="off"
+            /><button aria-label="Send to Genie">
+              <i data-icon="arrow-right"></i>
+            </button>
+          </form>
+          <div class="voice-links">
+            <button data-act="microphone" data-id="listen">
+              <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0014 0v-2M12 19v3M9 22h6"/></svg> Speak
+            </button>
+            <button data-act="microphone" data-id="wake"><span class="wave" aria-hidden="true">ıǀıǀı</span> Enable “Hey Genie”</button>
+          </div>
+          <small class="disclosure">Voice auto-sends · Your browser may process audio online</small>
+        </div>
+      </section>
+      <div id="categories" aria-label="Browse by cuisine" role="group"></div>
+      <section class="heading">
+        <h2 id="heading">Restaurants near you</h2>
+        <button data-act="sort">
+          <i data-icon="arrow-down-up"></i
+          ><span id="sortText">Fastest first</span
+          ><i data-icon="chevron-down"></i>
+        </button>
+      </section>
+      <div id="filters"></div>
+      <div id="modes"></div>
+      <div id="results" aria-live="polite">Finding nearby restaurants…</div>
+      <footer>
+        Simulated food delivery · Cuisine photos are AI-generated illustrations.
+      </footer>
+    </main>
+    <button type="button" id="basket" data-act="cart" hidden></button>
+    <dialog id="panel" aria-labelledby="title">
+      <div class="top">
+        <h2 id="title"></h2>
+        <button aria-label="Close" data-act="close">
+          <i data-icon="x"></i>
+        </button>
+      </div>
+      <section id="content"></section>
+      <div id="actions"></div>
+      <output id="notice" role="alert"></output>
+    </dialog>
+    <output id="toast" role="status"></output>
+  </body>
+</html>

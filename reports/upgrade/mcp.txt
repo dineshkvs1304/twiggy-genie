@@ -1,0 +1,8 @@
+PASS | Inspector CLI discovered 14 tools and read an empty cart
+PASS | Node SDK search, menu, diet, allergy, budget and forged price
+PASS | Stale preview, INR 456 order, replay rejection, tracking and cancellation
+PASS | Revoked token rejected
+PASS | 14 tools, 8 mandatory, typed inputs and outputs
+PASS | Search, menu, diet, allergen, budget, shared REST cart and isolation
+PASS | Edits, stale and foreign previews, checkout, replay, tracking, cancel and reorder
+PASS | INR 2100 required two approvals

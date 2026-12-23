@@ -1,0 +1,87 @@
+.delivery {
+  padding: 18px;
+  margin: 15px 0;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: linear-gradient(145deg, #fff8f0, white 64%);
+}
+.delivery .row:first-child small {
+  font-weight: 750;
+  letter-spacing: 1.3px;
+  font-size: 11px;
+}
+.delivery-title {
+  margin: 12px 0;
+}
+.delivery-title h3 {
+  font-size: 22px;
+  letter-spacing: -0.8px;
+}
+.delivery .eta {
+  font-size: 13px;
+  color: #aa3a11;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.delivery-meter {
+  display: flex;
+  gap: 5px;
+}
+.delivery-meter i {
+  flex: 1;
+  height: 5px;
+  border-radius: 6px;
+  background: #ebe7e2;
+}
+.delivery-meter .passed {
+  background: var(--hot);
+}
+.delivery ol {
+  padding: 0;
+  margin: 15px 0;
+  list-style: none;
+}
+.delivery li {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  line-height: 1.85;
+  color: #7d7670;
+}
+.delivery time {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.delivery .passed {
+  font-weight: 650;
+  color: var(--ink);
+}
+.delivery .connection {
+  font-size: 12px;
+  font-weight: 700;
+  color: #9a3b15;
+}
+.delivery[data-status="DELIVERED"] .delivery-meter i {
+  background: #188149;
+}
+.delivery[data-status="DELIVERED"] h3 {
+  color: #176c3f;
+}
+.delivery[data-status="CANCELLED"] .delivery-meter i {
+  background: #a69e96;
+}
+.delivery button {
+  margin-top: 14px;
+  width: 100%;
+}
+.delivery small {
+  font-size: 12px;
+}
+@media (max-width: 370px) {
+  .delivery {
+    padding: 13px;
+  }
+  .delivery-title h3 {
+    font-size: 19px;
+  }
+}

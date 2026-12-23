@@ -1,0 +1,44 @@
+#filters [data-act="personal"] {
+  color: #ae380d;
+  background: var(--peach);
+  border-color: #f1bf9d;
+}
+.memory,
+.usual {
+  padding: 16px 18px;
+  border-radius: 17px;
+}
+.memory {
+  border: 1px solid var(--line);
+}
+.memory .row {
+  flex-wrap: wrap;
+}
+.memory p,
+.usual p {
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 9px 0;
+}
+.memory small {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.usual {
+  margin: 16px 0;
+  background: linear-gradient(125deg, #fff3e7, #ffe1cb);
+}
+.usual h3 {
+  margin: 9px 0 5px;
+}
+.usual .primary {
+  margin-top: 12px;
+  width: 100%;
+}
+.meal {
+  margin: 20px 0 0;
+  font-size: 20px;
+  letter-spacing: -0.6px;
+}

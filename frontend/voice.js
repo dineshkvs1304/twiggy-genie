@@ -1,0 +1,234 @@
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+const canSpeak = !!(window.speechSynthesis && window.SpeechSynthesisUtterance);
+let locale = "en-IN",
+  enabled = false,
+  active = null,
+  speech = null,
+  timer;
+const mic = `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0014 0v-2M12 19v3M9 22h6"/></svg>`;
+export const voiceBar = `<div class="voice-controls">
+<button type="button" id="listen">${mic}<span>Speak</span></button>
+<select id="language" aria-label="Dictation language"><option value="en-IN">English IN</option><option value="hi-IN">हिन्दी IN</option></select>
+<button type="button" id="readback" aria-pressed="false">Audio off</button><button type="button" id="wake" aria-pressed="false">Hey Genie</button></div>
+<div id="speech-status" role="status" aria-live="polite"></div>`;
+const errors = {
+  "not-allowed":
+    "Microphone permission denied. Allow it in site settings or type below.",
+  "service-not-allowed": "Speech service blocked. Type your request instead.",
+  "audio-capture": "No microphone available. Check your input device.",
+  network: "Speech service unavailable. Check your connection or type below.",
+  "no-speech": "No speech detected. Try again or type below.",
+  "language-not-supported": "Try another dictation language or type below.",
+};
+function status(text) {
+  const node = document.querySelector("#speech-status");
+  if (node) node.textContent = text;
+}
+function stopAudio() {
+  if (speech) {
+    speech = null;
+    window.speechSynthesis.cancel();
+  }
+}
+const supported = window.isSecureContext && !!Recognition;
+const wake = /^(?:hey|hi|hello|हे|हाय)\s+(?:genie|gennie|geni|jeannie|jini|जीनी|जिनी|जिन्नी)(?=$|[\s,!.?।])/iu;
+const consent = /^(?:yes|haan|ha|हाँ|हां)[.!।]*$/i;
+let handsFree = false, followUntil = 0, restart, failures = 0;
+
+function render() {
+  const listen = document.querySelector("#listen");
+  if (!listen) return;
+  const hot = document.querySelector("#wake");
+  hot.setAttribute("aria-pressed", String(handsFree));
+  hot.textContent = handsFree ? "Stop listening" : "Hey Genie";
+  const single = !!active && !handsFree;
+  listen.querySelector("span").textContent = single ? "Stop" : "Speak";
+  listen.classList.toggle("recording", single);
+  listen.disabled = !supported || handsFree;
+  hot.disabled = !supported || single;
+  document.querySelector("#language").disabled = !supported || single || handsFree;
+  document.querySelector(".chatbar input").readOnly = single;
+  document.querySelector(".chatbar button").disabled = single;
+  const read = document.querySelector("#readback");
+  read.textContent = enabled ? "Audio on" : "Audio off";
+  read.setAttribute("aria-pressed", String(enabled));
+  read.disabled = !canSpeak;
+}
+function pause() {
+  clearTimeout(timer);
+  clearTimeout(restart);
+  const previous = active;
+  active = null;
+  try { previous?.abort(); } catch {}
+  stopAudio();
+}
+export function resetVoice() {
+  handsFree = false;
+  followUntil = 0;
+  pause();
+  render();
+  status("Microphone off.");
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) resetVoice();
+});
+window.addEventListener("pagehide", resetVoice);
+
+function resume(delay = 350) {
+  clearTimeout(restart);
+  if (handsFree && !document.hidden && !speech)
+    restart = setTimeout(() => {
+      if (handsFree && !speech && !active) listen();
+    }, delay);
+}
+function listen() {
+  const input = document.querySelector(".chatbar input");
+  if (!input || document.hidden || !supported) return;
+  if (input.value.trim()) {
+    resetVoice();
+    status("Send or clear your typed draft before speaking.");
+    return;
+  }
+  pause();
+  let rec;
+  try { rec = new Recognition(); }
+  catch { resetVoice(); status("Voice unavailable. Type below."); return; }
+  rec.lang = locale;
+  rec.continuous = false;
+  rec.interimResults = true;
+  rec.maxAlternatives = 1;
+  active = rec;
+  render();
+  const waiting = handsFree && Date.now() >= followUntil;
+  status(waiting ? 'Mic on · Say “Hey Genie” and your request.' :
+    handsFree ? 'Listening · Say “Hey Genie, yes” to confirm.' : "Listening… Final speech sends automatically.");
+  const started = Date.now();
+  function idle() {
+    if (active !== rec) return;
+    pause();
+    render();
+    if (!handsFree) return status(errors["no-speech"]);
+    failures = Date.now() - started < 800 ? failures + 1 : 0;
+    if (failures >= 3) {
+      resetVoice();
+      status("Microphone stopped. Tap Hey Genie to retry.");
+    } else resume(650);
+  }
+  rec.onend = idle;
+  rec.onerror = (e) => {
+    if (active !== rec) return;
+    if (e.error === "no-speech") return idle();
+    resetVoice();
+    status(errors[e.error] || "Speech stopped. Please try again.");
+  };
+  rec.onresult = (e) => {
+    if (active !== rec || document.hidden || !input.closest("dialog[open]")) return;
+    const parts = Array.from(e.results);
+    if (!parts.length || !parts.every(r => r.isFinal)) return;
+    let text = parts.map(r => r[0].transcript.trim()).join(" ").trim();
+    failures = 0;
+    const called = wake.test(text);
+    if (called) text = text.replace(wake, "").replace(/^[\s,!.?।]+/u, "");
+    pause();
+    render();
+    if (handsFree) {
+      if (called && !text) {
+        followUntil = Date.now() + 15000;
+        status("I'm listening. What would you like?");
+        return resume();
+      }
+      if (!called && (Date.now() >= followUntil || consent.test(text))) {
+        status('Say “Hey Genie, yes” to approve, or “Hey Genie” with your request.');
+        return resume();
+      }
+      if (/^(?:stop listening|mic off)[.!]*$/i.test(text)) return resetVoice();
+    }
+    if (!text || text.length > input.maxLength || input.value.trim()) {
+      resetVoice();
+      return status("No message sent. Clear any draft and try again.");
+    }
+    input.value = text;
+    input.form.requestSubmit();
+  };
+  timer = setTimeout(idle, 30000);
+  try { rec.start(); } catch {
+    resetVoice();
+    status("Unable to start the microphone. Type instead.");
+  }
+}
+
+export function mountVoice(pending = false) {
+  pause();
+  render();
+  const lang = document.querySelector("#language");
+  lang.value = locale;
+  lang.onchange = () => { locale = lang.value; };
+  const read = document.querySelector("#readback");
+  const hot = document.querySelector("#wake");
+  const micButton = document.querySelector("#listen");
+  if (pending) {
+    document.querySelector(".chatbar input").disabled = true;
+    for (const control of [micButton, hot, read, lang]) control.disabled = true;
+    status("Microphone paused while Genie replies.");
+    return;
+  }
+  status(!supported ? "Voice unavailable. Use a supported browser on HTTPS or localhost." :
+    "Speech auto-sends. Your browser may process audio online.");
+  read.onclick = () => {
+    enabled = !enabled;
+    if (!enabled && speech) { stopAudio(); resume(); }
+    render();
+  };
+  hot.onclick = () => {
+    if (handsFree) return resetVoice();
+    handsFree = true;
+    failures = 0;
+    enabled = canSpeak;
+    listen();
+  };
+  micButton.onclick = () => active ? resetVoice() : listen();
+  document.querySelector(".chatbar input").oninput = () => {
+    if (handsFree) resetVoice();
+  };
+}
+export function localReply(result) {
+  if (locale !== "hi-IN") return result.reply;
+  if (result.status === "preview") {
+    const lines = result.cart.items.map(i => i.quantity + " × " + i.name).join(", ");
+    return lines + " · ₹" + result.cart.total + " · " + result.cart.eta_minutes +
+      " मिनट। क्या यह सिम्युलेटेड ऑर्डर करें? हाँ या नहीं कहें।";
+  }
+  if (result.status === "confirm_again")
+    return result.reply.split(" ")[0] + " का बिल ₹2,000 से ज़्यादा है। दोबारा हाँ कहें या नहीं कहकर रोकें।";
+  if (result.status === "placed") return "सिम्युलेटेड ऑर्डर हो गया। कुल ₹" + result.order.total + "।";
+  if (result.status === "stopped") return "ऑर्डर रोक दिया गया है। कार्ट में बदलाव नहीं हुआ।";
+  if (result.status === "cart") return "कार्ट का कुल ₹" + result.cart.total + "।";
+  return result.reply;
+}
+export function speakReply(text, approval = false) {
+  if (document.hidden) return;
+  function next() {
+    followUntil = handsFree ? Date.now() + 15000 : 0;
+    resume(600);
+  }
+  if (!enabled || !canSpeak || !text) return next();
+  try {
+    const prompt = handsFree && approval ? ' To approve, say Hey Genie, yes.' : "";
+    const line = new SpeechSynthesisUtterance(text.replace(/₹([\d,]+)/g, "$1 rupees") + prompt);
+    line.lang = /[\u0900-\u097f]/.test(text) ? "hi-IN" : "en-IN";
+    speech = line;
+    line.onend = line.onerror = () => {
+      if (speech !== line) return;
+      speech = null;
+      clearTimeout(timer);
+      next();
+    };
+    timer = setTimeout(() => {
+      if (speech === line) { resetVoice(); status("Audio timed out. Microphone off."); }
+    }, 45000);
+    window.speechSynthesis.speak(line);
+  } catch {
+    resetVoice();
+    status("Audio unavailable. Microphone off.");
+  }
+}
