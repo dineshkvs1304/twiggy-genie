@@ -9,6 +9,12 @@ from backend.app.genie_intent import local_search, suggest
 
 
 class GenieTests(IsolatedAsyncioTestCase):
+    def test_dish_search_keeps_constraints(self):
+        for prefix in ("find", "show", "please find me"):
+            req = local_search(f"{prefix} a vegetarian dosa under ₹300 without peanuts")
+            self.assertEqual((req.query, req.veg, req.budget, req.avoid),
+                             ("dosa", True, 300, ["peanut"]))
+
     def test_time_is_not_price(self):
         req = local_search("order spicy food under 30 minutes")
         self.assertEqual(req.minutes, 30)
