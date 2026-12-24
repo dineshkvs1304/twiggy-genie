@@ -1,11 +1,11 @@
-"""Optional browser test using local simulated orders. Run against a seeded dev server."""
+"""Optional browser test using simulated orders on a seeded server."""
 import os
 
 from playwright.sync_api import expect, sync_playwright
 
 
 def check(page):
-    page.goto("http://127.0.0.1:8000/")
+    page.goto(os.getenv("TWIGGY_TEST_ORIGIN", "http://127.0.0.1:8000"), timeout=90000)
     cards = page.locator(".card")
     expect(cards.first).to_be_visible()
     for width in (1440, 390, 360, 320):
