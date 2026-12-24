@@ -1,4 +1,4 @@
-"""Use simulated Web Speech events with the real local Genie API and MCP server."""
+"""Use simulated Web Speech events with the real Genie API and MCP server."""
 import os
 
 from playwright.sync_api import expect, sync_playwright
@@ -23,7 +23,7 @@ window.dictate=(text,final=true)=>{
 
 
 def open_chat(page):
-    page.goto("http://127.0.0.1:8000/")
+    page.goto(os.getenv("TWIGGY_TEST_ORIGIN", "http://127.0.0.1:8000"), timeout=90000)
     expect(page.locator(".card").first).to_be_visible()
     page.click("#ask button")
     expect(page.locator("#listen")).to_be_visible()
