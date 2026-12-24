@@ -10,12 +10,15 @@ def exercise(page):
     page.goto("http://127.0.0.1:8000/")
     page.get_by_role("button", name="Reload storefront").click()
     expect(page.locator(".card").first).to_be_visible()
+    page.evaluate("window.scrollTo(0, 0)")
     page.evaluate("document.fonts.ready")
+    page.evaluate("Promise.all(Array.from(document.images, img => img.decode()))")
     for width in (1440, 1024, 768, 640, 390, 360, 320):
         page.set_viewport_size({"width": width, "height": 900})
         assert page.evaluate("document.body.scrollWidth <= innerWidth"), width
         assert page.locator("#hero").evaluate("el => el.scrollWidth <= el.clientWidth"), width
         assert page.locator(".shortcuts").is_visible()
+        assert page.locator("nav").evaluate("el => el.scrollWidth <= el.clientWidth + 1"), width
         if width in (1440, 390, 320) and os.getenv("LAYOUT_DIR"):
             page.screenshot(path=Path(os.environ["LAYOUT_DIR"]) / f"home-{width}.jpg")
     page.click('[data-act="scrollRail"][data-id="next"]')

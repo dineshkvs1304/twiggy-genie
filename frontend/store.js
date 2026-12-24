@@ -256,6 +256,14 @@ $("#query").oninput = () => {
   sequence++;
   searchTimer = setTimeout(() => search().catch((e) => notify(e.message)), 220);
 };
+$("#query").onkeydown = async (event) => {
+  if (event.key !== "Enter" || event.isComposing || !user) return;
+  event.preventDefault();
+  clearTimeout(searchTimer);
+  event.target.blur();
+  await run(search);
+  $(".heading").scrollIntoView({block: "start"});
+};
 function choose(type, options) {
   openView(
     type,

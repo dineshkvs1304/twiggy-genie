@@ -199,9 +199,27 @@ footer { margin-bottom: calc(100px + var(--dock)); }
 }
 @media(max-width:360px) {
   .voice-links button { padding: 7px; font-size: 11px; }
-  .card .row { align-items: flex-start; flex-wrap: wrap; }
-  .card .name { white-space: normal; }
 }
 @media(prefers-reduced-motion:reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+@media(max-width:760px) {
+  .card .rating {
+    position: absolute;
+    top: 9px;
+    left: 9px;
+    padding: 4px 6px;
+    border-radius: 7px;
+    box-shadow: 0 1px 5px #20130026;
+  }
+  .card .row { min-height: 2.5em; align-items: flex-start; }
+  .card .name {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    white-space: normal;
+    line-height: 1.2;
+  }
+  .card .meta { min-height: 30px; align-content: start; }
 }
