@@ -17,3 +17,6 @@ class SearchIntentTests(unittest.TestCase):
     def test_restaurant_and_cuisine_queries(self):
         for query in ("biryani hub 96", "north indian", ""):
             self.assertTrue(matches_query(query, self.restaurant, self.roll))
+
+    def test_store_number_is_not_a_prefix(self):
+        self.assertFalse(matches_query("biryani hub 9", self.restaurant, self.roll))

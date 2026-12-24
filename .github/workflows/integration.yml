@@ -45,3 +45,4 @@ jobs:
           python scripts/check_mcp.py
           python scripts/check_adversarial.py
           python scripts/evaluate_genie.py
+          python scripts/check_recovery.py

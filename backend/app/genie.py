@@ -36,7 +36,11 @@ def matches_query(query, restaurant, dish):
     # A partial store name like "Dosa" alone should not match the entire menu.
     if len(terms) > 1:
         fields.append(restaurant.get("name", ""))
-    return any(all(term in field.casefold() for term in terms) for field in fields)
+    def contains(field):
+        words = field.casefold().split()
+        return all((term in words if term.isdigit() else term in field.casefold()) for term in terms)
+
+    return any(contains(field) for field in fields)
 
 
 async def matches_for(call, request, available, ceiling=5):
@@ -90,8 +94,12 @@ async def alternatives(call, state, retry, cart):
     broader = original.model_copy(update={"query": ""})
     choices = await matches_for(call, broader, available)
     if not choices:
-        state["retry"] = retry
-        hint = "Try one portion" if original.quantity > 1 else "Try a different price limit"
+        state["retry"] = dict(request=broader.model_dump(), version=cart["version"])
+        hint = "Review your cart"
+        if original.quantity > 1:
+            hint = "Try one portion"
+        elif original.budget and original.budget < cart["budget"]:
+            hint = "Try a different price limit"
         return answer("no_match", f'No eligible alternatives for {original.quantity} within ₹{available}. '
                       f'Your cart is unchanged. {hint}, or search for another dish?')
     words = set(original.query.casefold().split())
@@ -123,10 +131,12 @@ async def refine_search(call, state, previous, text, cart):
     elif int(eta[1]) <= 300:
         request.minutes = int(eta[1])
     else:
-        return clarify("How soon do you need it, within 300 minutes?")
+        return clarify("What delivery time should I use (1–300 minutes)?")
     available = min(request.budget or cart["budget"], cart["budget"]) - cart["total"]
     choices = await matches_for(call, request, available)
     if choices:
+        if not request.query:
+            choices.sort(key=lambda d: (d["price"], d["eta_minutes"]))
         return offer(state, request, choices, cart["version"], "local")
     return unavailable(state, request, cart["version"], available)
 

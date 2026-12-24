@@ -35,7 +35,15 @@ def exercise(case, base):
             if result["status"] == "no_match":
                 check(not any(eligible(d, profile, case["expect"], qty) for d in DISHES.values()),
                       "Eligible alternative overlooked")
-                return "No feasible replacement within limits"
+                # Only change the requested quantity or price after a new user instruction.
+                message = "sirf ek" if qty > 1 else f"under {profile['budget']}"
+                updated = ask(message)
+                untouched()
+                check(updated["status"] == "suggestion" and updated["quantity"] == 1,
+                      "Failed to recover with revised limits")
+                for option in updated["options"]:
+                    check(eligible(DISHES[option["dish_id"]], profile, {}, 1), "Profile constraint lost")
+                return f"No match at original limits. Suggestions after '{message}'"
             check(result["status"] == "suggestion" and result["source"] == "alternative",
                   "Alternative must be labelled")
             check(result["quantity"] == qty and result["options"], "Wrong quantity")
@@ -54,7 +62,7 @@ def exercise(case, base):
 
 
 def main():
-    base = "http://127.0.0.1:" + str(int(os.getenv("TWIGGY_TEST_PORT", "8000")))
+    base = os.getenv("TWIGGY_TEST_ORIGIN") or "http://127.0.0.1:" + str(int(os.getenv("TWIGGY_TEST_PORT", "8000")))
     rows = []
     for case in load("intents"):
         if case["id"] in {5, 6, 15, 20, 29, 34}:
