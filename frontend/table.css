@@ -167,10 +167,10 @@ footer { margin-bottom: calc(100px + var(--dock)); }
   .search { order: 5; }
   #hero { margin: 8px 0 20px; }
   #hero:after {
-    left: 35%;
-    bottom: 33%;
-    background-position: 63% center;
-    mask-image: linear-gradient(90deg, transparent, black 43%), linear-gradient(0deg,transparent,black 35%);
+    left: 41%;
+    bottom: 34%;
+    background-position: 55% center;
+    mask-image: linear-gradient(90deg, transparent 7%, black 46%), linear-gradient(0deg,transparent,black 35%);
     mask-composite: intersect;
   }
   .intro { width: 100%; padding: 19px 16px 15px; }
@@ -178,7 +178,7 @@ footer { margin-bottom: calc(100px + var(--dock)); }
   br.mobile { display: block; }
   #hero h1 { white-space: nowrap; }
   #hero em { display: inline; }
-  #hero p { width: 54%; max-width: 210px; font-size: 13px; }
+  #hero p { width: 51%; max-width: 210px; font-size: 13px; }
   #hero .eyebrow { font-size: 10px; letter-spacing: 1.2px; }
   #ask { padding: 4px 5px 4px 13px; margin-top: 16px; }
   #ask input { font-size: 14px; }
@@ -198,7 +198,10 @@ footer { margin-bottom: calc(100px + var(--dock)); }
   #actions:not(:empty) { padding-bottom: max(12px,env(safe-area-inset-bottom)); }
 }
 @media(max-width:360px) {
-  .voice-links button { padding: 7px; font-size: 11px; }
+  .voice-links button { padding: 7px; font-size: 11px; white-space: nowrap; }
+  #hero h1 { font-size: 27px; }
+  #hero p { font-size: 12px; }
+  .disclosure { font-size: 9px; }
 }
 @media(prefers-reduced-motion:reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
