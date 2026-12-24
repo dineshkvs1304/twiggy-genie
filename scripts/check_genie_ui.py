@@ -1,11 +1,11 @@
-"""Exercise the recommendation UI with a new simulated local guest."""
+"""Exercise the recommendation UI with a new simulated guest."""
 import os
 
 from playwright.sync_api import expect, sync_playwright
 
 
 def check(page):
-    page.goto("http://127.0.0.1:8000/")
+    page.goto(os.getenv("TWIGGY_TEST_ORIGIN", "http://127.0.0.1:8000"), timeout=90000)
     expect(page.locator(".card").first).to_be_visible()
     page.fill("#ask input", "show me dosa")
     page.click("#ask button")
