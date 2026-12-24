@@ -93,6 +93,10 @@ function notify(message) {
 async function run(fn) {
   if (busy) return;
   busy = true;
+  // Streamed text may appear before the cart and confirmation state settle.
+  const close = panel.querySelector('[data-act="close"]');
+  close.disabled = true;
+  panel.setAttribute("aria-busy", "true");
   $("#notice").textContent = "";
   try {
     await fn();
@@ -100,6 +104,8 @@ async function run(fn) {
     notify(e.message);
   } finally {
     busy = false;
+    panel.removeAttribute("aria-busy");
+    close.disabled = false;
   }
 }
 function openView(name, title, html, controls = "") {
