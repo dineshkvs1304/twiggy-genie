@@ -1,6 +1,7 @@
-"""Run supplied intents against the seeded local server. Reports contain no credentials."""
+"""Run supplied intents against a seeded simulator. Reports contain no credentials."""
 import json
 import math
+import os
 import statistics
 import time
 from pathlib import Path
@@ -9,7 +10,8 @@ import httpx
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data/raw"
-OUT = ROOT / "reports/genie.json"
+ORIGIN = os.environ.get("TWIGGY_TEST_ORIGIN", "http://127.0.0.1:8000").rstrip("/")
+OUT = ROOT / "reports" / ("hosted.json" if "TWIGGY_TEST_ORIGIN" in os.environ else "genie.json")
 
 
 def load(name):
@@ -135,7 +137,7 @@ def main():
     for case in load("intents"):
         row = dict(id=case["id"], turns=[], tools=[], latency_ms=0, model_attempts=0,
                    dishes=[], violations=[], errors=[])
-        with httpx.Client(base_url="http://127.0.0.1:8000", timeout=60, trust_env=False) as client:
+        with httpx.Client(base_url=ORIGIN, timeout=90, trust_env=False) as client:
             try:
                 row["outcome"] = evaluate(client, case, row)
             except (httpx.HTTPError, ValueError, KeyError, TypeError) as error:
