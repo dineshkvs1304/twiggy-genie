@@ -1,0 +1,95 @@
+name: Live ordering checks
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/live-validation.yml]
+
+permissions:
+  contents: read
+concurrency: hosted-twiggy
+jobs:
+  ordering:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    env:
+      TWIGGY_TEST_ORIGIN: https://twiggy-genie-45iy.onrender.com
+      CHROMIUM_PATH: /usr/bin/google-chrome
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: python -m pip install -q mcp==1.29.0 httpx==0.28.1 playwright==1.56.0
+      - name: Measure first and repeat health responses
+        run: |
+          for pass in first repeat; do
+            curl --fail --show-error --silent --max-time 100 -o /dev/null \
+              -w "$pass response %{time_total}s\n" "$TWIGGY_TEST_ORIGIN/health"
+          done
+      - name: Streamable HTTP, isolation and live events
+        run: python scripts/check_hosted.py "$TWIGGY_TEST_ORIGIN"
+      - name: MCP Inspector CLI and TypeScript SDK
+        if: ${{ !cancelled() }}
+        run: |
+          npm ci --prefix tools/mcp-check --ignore-scripts --no-audit --no-fund
+          TWIGGY_BASE_URL="$TWIGGY_TEST_ORIGIN" npm --prefix tools/mcp-check run check
+      - name: Simultaneous confirmations
+        if: ${{ !cancelled() }}
+        run: python scripts/check_concurrency.py
+      - name: Meal suggestions and optional model
+        if: ${{ !cancelled() }}
+        run: |
+          PYTHONPATH=scripts python - <<'PY'
+          import asyncio, os
+          import httpx
+          from check_hosted import events
+
+          async def verify():
+              async with httpx.AsyncClient(base_url=os.environ["TWIGGY_TEST_ORIGIN"], timeout=60) as c:
+                  profile = dict(city="Bengaluru", allergens=["peanut"], diet="veg", budget=500)
+                  token = (await c.post("/api/eval/token", json=profile)).raise_for_status().json()["token"]
+                  c.headers["Authorization"] = "Bearer " + token
+                  try:
+                      result = await c.post("/api/genie/chat", json={"message": "recommend for me"})
+                      meal = result.raise_for_status().json()
+                      assert meal["source"] == "meal" and meal["options"]
+                      print(meal["reply"])
+                      async with c.stream("POST", "/api/genie/stream",
+                                          json={"message": "find a crispy fermented rice crepe from South India"}) as r:
+                          trace = {name: data async for name, data in events(r)}
+                      assert "done" in trace
+                      if "model_start" in trace:
+                          assert trace["model_end"]["validated"]
+                          assert trace["done"].get("source") == "groq"
+                          print("Groq returned a usable search suggestion")
+                      else:
+                          print("::warning::No model call observed. External inference unverified.")
+                      assert not (await c.get("/api/cart")).raise_for_status().json()["items"]
+                      assert not (await c.get("/api/orders")).raise_for_status().json()
+                  finally:
+                      await c.post("/api/auth/logout")
+
+          asyncio.run(verify())
+          PY
+      - name: Host and guest ordering
+        if: ${{ !cancelled() }}
+        run: python scripts/check_groups.py
+      - name: Voice controls with simulated recognition
+        if: ${{ !cancelled() }}
+        run: python scripts/check_voice.py
+      - name: Opt-in preference memory
+        if: ${{ !cancelled() }}
+        run: python scripts/check_memory.py
+      - name: Tracking through reconnection and cancellation
+        if: ${{ !cancelled() }}
+        run: python scripts/check_tracking.py
+      - name: Six recovery conversations
+        if: ${{ !cancelled() }}
+        run: python scripts/check_recovery.py
