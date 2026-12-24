@@ -69,3 +69,46 @@ class ChoiceTests(IsolatedAsyncioTestCase):
         await self.ask("add it")
         self.assertEqual((await self.ask("add it"))["status"], "clarify")
         self.assertEqual(sum(name == "add_to_cart" for name, _ in self.calls), 1)
+
+    async def test_add_it_references_the_ranked_card(self):
+        await self.ask()
+        result = await self.ask("sabse sasta")
+        self.assertEqual(result["dish"]["dish_id"], "D0004")
+        await self.ask("add it")
+        self.assertEqual(self.calls[-2][1]["dish_id"], "D0004")
+
+    async def test_followups_do_not_modify_cart(self):
+        await self.ask()
+        for message in ("just one", "under ₹180", "within 25 minutes"):
+            reply = await self.ask(message)
+            self.assertEqual(reply["status"], "suggestion")
+            self.assertEqual(reply["quantity"], 1)
+            self.assertTrue(all(not d["allergens"] for d in reply["options"]))
+        self.assertEqual(self.calls[-1][1]["max_price"], 180)
+        self.assertEqual(self.calls[-1][1]["max_eta"], 25)
+        self.assertFalse(any(name == "add_to_cart" for name, _ in self.calls))
+
+    async def test_stale_refinement(self):
+        await self.ask()
+        self.version += 1
+        self.assertEqual((await self.ask("make it two"))["status"], "clarify")
+        self.assertNotIn("proposal", self.state)
+
+    async def test_retry_changes_portions_only(self):
+        result = await self.ask("find two veg dosa under 200 without peanuts")
+        self.assertEqual(result["status"], "no_match")
+        self.assertIn("₹100 per portion", result["reply"])
+        result = await self.ask("सिर्फ एक")
+        self.assertEqual(result["quantity"], 1)
+        self.assertTrue(all(not d["allergens"] and d["price"] <= 200 for d in result["options"]))
+        self.assertEqual((await self.ask("yes"))["status"], "clarify")
+
+    async def test_cannot_raise_profile_budget(self):
+        await self.ask()
+        await self.ask("under 900")
+        self.assertEqual(self.calls[-1][1]["max_price"], 300)
+
+    async def test_eta_hindi(self):
+        await self.ask()
+        await self.ask("२५ मिनट में")
+        self.assertEqual(self.calls[-1][1]["max_eta"], 25)

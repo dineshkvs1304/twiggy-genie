@@ -3,6 +3,12 @@ import re
 
 
 COMMANDS = {
+    "kuch aur dikhao": "show alternatives", "कुछ और दिखाओ": "show alternatives",
+    "dusre options dikhao": "show alternatives", "aur kya hai": "show alternatives",
+    "sabse sasta": "cheapest", "सबसे सस्ता": "cheapest",
+    "sabse jaldi": "fastest", "सबसे जल्दी": "fastest",
+    "sirf ek": "just one", "सिर्फ एक": "just one",
+    "sirf do": "for two", "सिर्फ दो": "for two",
     "cart dikhao": "cart", "mera cart dikhao": "cart", "कार्ट दिखाओ": "cart",
     "order dikhao": "preview", "bill dikhao": "preview", "ऑर्डर दिखाओ": "preview",
     "pehla wala": "add option 1", "dusra wala": "add option 2",

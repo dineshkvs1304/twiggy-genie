@@ -75,6 +75,8 @@ def unavailable(state, request, version, available, explanation=None):
                        f'for {request.quantity} {"portion" if request.quantity == 1 else "portions"}.')
     if available < 1:
         return answer("no_match", "No budget left. Would you like to review your cart?")
+    if request.quantity > 1:
+        explanation += f" That allows ₹{available // request.quantity} per portion."
     state["retry"] = dict(request=request.model_dump(), version=version)
     return answer("no_match", explanation + " Show other dishes with the same limits?",
                   can_retry=True)
@@ -88,14 +90,45 @@ async def alternatives(call, state, retry, cart):
     broader = original.model_copy(update={"query": ""})
     choices = await matches_for(call, broader, available)
     if not choices:
+        state["retry"] = retry
+        hint = "Try one portion" if original.quantity > 1 else "Try a different price limit"
         return answer("no_match", f'No eligible alternatives for {original.quantity} within ₹{available}. '
-                      'Your cart is unchanged. What would you like to change?')
+                      f'Your cart is unchanged. {hint}, or search for another dish?')
     words = set(original.query.casefold().split())
     choices.sort(key=lambda d: (-len(words.intersection(d["name"].casefold().split())),
                                 d["price"], d["eta_minutes"]))
     result = offer(state, broader, choices, cart["version"], "alternative")
     result["reply"] = "Here’s a different option. " + result["reply"]
     return result
+
+
+async def refine_search(call, state, previous, text, cart):
+    """Change one filter on a pending search. Never edit a cart from a search reply."""
+    quantity = EDIT.fullmatch(text) or re.fullmatch(r"(?:just |try |for )?(one|two|three|four|[1-9]\d?)(?: portions?)?", text)
+    ceiling = re.fullmatch(r"(?:under|within|up to|budget of) ₹?([1-9]\d{0,5})", text)
+    eta = re.fullmatch(r"(?:in |within |under )?([1-9]\d{0,2}) ?min(?:ute)?s?", text)
+    if not (quantity or ceiling or eta):
+        return None
+    if previous["version"] != cart["version"]:
+        return clarify("Your cart changed. What should I look for now?")
+    request = Search.model_validate(previous["request"])
+    if quantity:
+        word = next(value for value in quantity.groups() if value)
+        count = WORDS.get(word) or int(word)
+        if not count:
+            return clarify("How many portions should I search for?")
+        request.quantity = count
+    elif ceiling:
+        request.budget = min(int(ceiling[1]), cart["budget"])
+    elif int(eta[1]) <= 300:
+        request.minutes = int(eta[1])
+    else:
+        return clarify("How soon do you need it, within 300 minutes?")
+    available = min(request.budget or cart["budget"], cart["budget"]) - cart["total"]
+    choices = await matches_for(call, request, available)
+    if choices:
+        return offer(state, request, choices, cart["version"], "local")
+    return unavailable(state, request, cart["version"], available)
 
 
 def selection(text):
@@ -154,6 +187,10 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
     items, version = cart["items"], cart["version"]
     if text in {"show alternatives", "other options", "show other dishes", "kuch aur", "aur options", "aur"}:
         return await alternatives(call, state, retry, cart)
+    if proposal or retry:
+        refined = await refine_search(call, state, proposal or retry, text, cart)
+        if refined:
+            return refined
     if proposal and text in {"cheapest", "fastest", "best rated", "add the cheapest", "add the fastest"}:
         options = proposal.get("options", [])
         if options:
@@ -163,9 +200,10 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
             if not text.startswith("add "):
                 if proposal["version"] != version:
                     return clarify("Your cart changed. What should I search for?")
+                proposal["selected"] = number
                 state["proposal"] = proposal
                 return answer("suggestion", f'Option {number + 1}, {options[number]["name"]}, is the {text} pick.',
-                              options=options, quantity=proposal["request"]["quantity"], dish=options[0], source="local")
+                              options=options, quantity=proposal["request"]["quantity"], dish=options[number], source="local")
             text = f"add option {number + 1}"
     if not items:
         state.pop("preferences", None)
@@ -273,7 +311,7 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
                  f'Fastest: {fastest["name"]} in {fastest["eta_minutes"]} min. '
                  'These picks fit your saved diet, allergen filters and remaining budget.')
         return answer("suggestion", reply, options=options, quantity=count, dish=options[0], source="local")
-    index = selection(text)
+    index = proposal.get("selected", 0) if proposal and text == "add it" else selection(text)
     refine = text in {"something cheaper", "cheaper", "lower price", "show cheaper options"}
     if index is not None or refine:
         if not proposal or proposal["version"] != version:
@@ -281,7 +319,8 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
         request = Search.model_validate(proposal["request"])
         options = proposal.get("options") or [proposal["dish"]]
         if refine:
-            limit = min(cart["remaining"], (options[0]["price"] - 1) * request.quantity)
+            reference = options[proposal.get("selected", 0)]
+            limit = min(cart["remaining"], (reference["price"] - 1) * request.quantity)
             choices = await matches_for(call, request, limit)
             if not choices:
                 state["proposal"] = proposal
@@ -310,6 +349,9 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
                 return unavailable(state, request, version, available,
                                    f'{request.quantity} portions start at ₹{price * request.quantity}. '
                               f'You have ₹{available} available.')
+        if not choices and text.startswith("order from ") and available > 0:
+            return unavailable(state, request, version, available,
+                               "I couldn’t match that restaurant to an eligible menu in your city.")
         if not choices and request.query and available > 0:
             enabled = bool(os.getenv("GROQ_API_KEY"))
             if enabled and emit:
@@ -323,7 +365,8 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
                 parsed.jain |= request.jain
                 parsed.spicy |= request.spicy
                 parsed.budget = min(parsed.budget or cart["budget"], request.budget or cart["budget"])
-                parsed.minutes = request.minutes or parsed.minutes
+                if request.minutes:
+                    parsed.minutes = min(request.minutes, parsed.minutes or request.minutes)
                 if request.quantity != 1:
                     parsed.quantity = request.quantity
                 request, read_only, source = parsed, True, "groq"

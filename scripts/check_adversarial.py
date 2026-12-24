@@ -160,7 +160,36 @@ async def atomic_baskets():
         check(basket["total"] == 328 and basket["version"] == version + 1, "Atomic commit")
 
 
+async def city_allergens():
+    """Exercise each available city/allergen pair against an open restaurant."""
+    data = ROOT / "data/raw"
+    stores = {s["id"]: s for s in json.loads((data / "restaurants.json").read_text(encoding="utf-8"))}
+    dishes = json.loads((data / "dishes.json").read_text(encoding="utf-8"))
+    examples = {}
+    for dish in dishes:
+        store = stores[dish["restaurant_id"]]
+        if store["is_open"]:
+            for tag in dish["allergens"]:
+                examples.setdefault((store["city"], tag), dish["id"])
+    check(len(examples) == 39, "Review catalogue coverage for the new dataset")
+    for (city, tag), dish_id in sorted(examples.items()):
+        async with client(city=city, diet="nonveg", allergens=[tag]) as (_, session):
+            await reject(session, f"{city} blocks {tag}", "add_to_cart",
+                         "ALLERGEN_CONFLICT", dish_id=dish_id)
+    by_id = {dish["id"]: dish for dish in dishes}
+    for city in sorted({s["city"] for s in stores.values()}):
+        async with client(city=city, diet="jain", allergens=["peanut"]) as (_, session):
+            result = await call(session, "search_restaurants", limit=20)
+            picks = [by_id[d["dish_id"]] for r in result["restaurants"] for d in r["matching_dishes"]]
+            check(picks and all(d["jain_friendly"] and d["veg_type"] == "veg"
+                                and "peanut" not in d["allergens"]
+                                and stores[d["restaurant_id"]]["city"] == city
+                                and stores[d["restaurant_id"]]["is_open"] for d in picks), city)
+            record(f"{city} Jain and peanut filters")
+
+
 async def main():
+    await city_allergens()
     await atomic_baskets()
     await restrictions()
     await checkout()
