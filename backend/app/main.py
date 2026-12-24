@@ -20,6 +20,7 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from .limits import CachePolicy, password_check
 from .auth_key import signing_key
 from .cart import Add, Basket, CartError, Replace, SetQuantity, change, view_cart
 from .checkout import AdditionalApproval, Place, Preview, Receipt, place_order, preview_order
@@ -30,6 +31,7 @@ from .profiles import Credentials, Profile, Signup
 from .sessions import issue, resolve
 
 app = FastAPI(title="Twiggy Genie", version="0.11.0", lifespan=mcp_server.lifespan)
+app.add_middleware(CachePolicy)
 app.router.routes.append(mcp_server.route)
 hasher = PasswordHasher()
 bearer = HTTPBearer(auto_error=False)
@@ -85,7 +87,9 @@ def eval_token(body: Profile, db=Depends(database), key=Depends(signing_key)):
 
 @app.post("/api/auth/signup", status_code=201)
 def signup(body: Signup, db=Depends(database), key=Depends(signing_key)):
-    return register(db, body, key, body.email.casefold(), hasher.hash(body.password))
+    with password_check(body.email):
+        digest = hasher.hash(body.password)
+    return register(db, body, key, body.email.casefold(), digest)
 
 
 @lru_cache(maxsize=1)
@@ -95,15 +99,16 @@ def dummy_hash():
 
 @app.post("/api/auth/login")
 def login(body: Credentials, db=Depends(database), key=Depends(signing_key)):
-    user = db.scalar(select(User).where(User.email == body.email.casefold()))
-    try:
-        hasher.verify(user.password_hash if user else dummy_hash(), body.password)
-    except VerifyMismatchError:
-        raise HTTPException(401, "Invalid credentials") from None
-    if user is None:
-        raise HTTPException(401, "Invalid credentials")
-    if hasher.check_needs_rehash(user.password_hash):
-        user.password_hash = hasher.hash(body.password)
+    with password_check(body.email):
+        user = db.scalar(select(User).where(User.email == body.email.casefold()))
+        try:
+            hasher.verify(user.password_hash if user else dummy_hash(), body.password)
+        except VerifyMismatchError:
+            raise HTTPException(401, "Invalid credentials") from None
+        if user is None:
+            raise HTTPException(401, "Invalid credentials")
+        if hasher.check_needs_rehash(user.password_hash):
+            user.password_hash = hasher.hash(body.password)
     return issue(db, user.id, key)
 
 

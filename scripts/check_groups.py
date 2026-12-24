@@ -1,4 +1,4 @@
-"""Two independent browser sessions and a real simulated checkout on localhost."""
+"""Two independent browser sessions and a real simulated checkout."""
 import os
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
@@ -7,9 +7,12 @@ import httpx
 from playwright.sync_api import expect, sync_playwright
 
 
+ORIGIN = os.getenv("TWIGGY_TEST_ORIGIN", "http://127.0.0.1:8000").rstrip("/")
+
+
 def concurrent_edits():
     """Race two writes based on the same revision, then retry the stale one."""
-    with httpx.Client(base_url="http://127.0.0.1:8000/api/", timeout=30, trust_env=False) as client:
+    with httpx.Client(base_url=ORIGIN + "/api/", timeout=30, trust_env=False) as client:
         def identity():
             token = client.post("eval/token", json={"city": "Bengaluru", "diet": "veg",
                                 "allergens": [], "budget": 500}).raise_for_status().json()["token"]
@@ -48,7 +51,7 @@ def press(page, action):
 
 
 def check(host, guest):
-    host.goto("http://127.0.0.1:8000/")
+    host.goto(ORIGIN + "/", timeout=90000)
     expect(host.locator(".card").first).to_be_visible()
     press(host, "groups")
     press(host, "createGroup")

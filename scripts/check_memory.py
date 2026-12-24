@@ -5,8 +5,11 @@ from time import monotonic, sleep
 from playwright.sync_api import expect, sync_playwright
 
 
+ORIGIN = os.getenv("TWIGGY_TEST_ORIGIN", "http://127.0.0.1:8000").rstrip("/")
+
+
 def check(page):
-    page.goto("http://127.0.0.1:8000/")
+    page.goto(ORIGIN + "/", timeout=90000)
     expect(page.locator(".card").first).to_be_visible()
     page.click('[data-act="personal"]')
     expect(page.locator(".memory")).to_contain_text("Off")

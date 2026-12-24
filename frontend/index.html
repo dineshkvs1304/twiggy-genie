@@ -12,12 +12,13 @@
     <link rel="stylesheet" href="/voice.css?v=d3c05cc2d5" />
     <link rel="stylesheet" href="/memory.css" />
     <link rel="stylesheet" href="/tracking.css?v=b274cdbad4" />
-    <link rel="stylesheet" href="/table.css?v=67833d0180" />
-    <script type="module" src="/store.js?v=7820fbd69d"></script>
+    <link rel="stylesheet" href="/table.css?v=f4736c0fd8" />
+    <script type="module" src="/store.js?v=62dbdc3264"></script>
   </head>
   <body>
+    <a href="#heading" class="skip-link">Skip to results</a>
     <header>
-      <nav>
+      <nav aria-label="Main">
         <a href="/" class="logo" aria-label="Twiggy home"
           ><svg width="39" height="40" viewBox="0 0 40 40" fill="none">
             <path d="M2 16H38Q36 35 20 35T2 16" fill="currentColor" />
@@ -99,7 +100,7 @@
       </div>
       <div id="categories" aria-label="Browse by cuisine" role="group"></div>
       <section class="heading">
-        <h2 id="heading">Restaurants near you</h2>
+        <h2 id="heading" tabindex="-1">Restaurants near you</h2>
         <button data-act="sort">
           <i data-icon="arrow-down-up"></i
           ><span id="sortText">Fastest first</span

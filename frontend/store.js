@@ -16,8 +16,8 @@ const icon = (name) =>
 document
   .querySelectorAll("[data-icon]")
   .forEach((i) => (i.outerHTML = icon(i.dataset.icon)));
-const button = (act, label, id = "", style = "outline") =>
-  `<button type="button" class="${style}" data-act="${act}" data-id="${esc(id)}">${label}</button>`;
+const button = (act, label, id = "", style = "outline", accessibleName = "") =>
+  `<button type="button" class="${style}" data-act="${act}" data-id="${esc(id)}"${accessibleName ? ` aria-label="${esc(accessibleName)}"` : ""}>${label}</button>`;
 const panel = $("#panel"),
   content = $("#content"),
   actions = $("#actions");
@@ -282,11 +282,11 @@ function choose(type, options) {
       "</div>",
   );
 }
-function step(id) {
+function step({dish_id: id, name}) {
   const n = cart.items.find((i) => i.dish_id === id)?.quantity || 0;
   return n
-    ? `<div class="step">${button("minus", "−", id, "")}<span>${n}</span>${button("plus", "+", id, "")}</div>`
-    : button("plus", "Add +", id, "on");
+    ? `<div class="step">${button("minus", "−", id, "", "Decrease " + name)}<span>${n}</span>${button("plus", "+", id, "", "Increase " + name)}</div>`
+    : button("plus", "Add +", id, "on", "Add " + name);
 }
 const cartButton = () =>
   button(
@@ -323,7 +323,7 @@ function renderListMode(matches) {
       .map(
         (d) => `<article class="dish-tile">
  <small>${esc(d.restaurant)} · ${d.eta_minutes} min</small><h3>${esc(d.name)}</h3>
- ${tags(d)}<div class="row"><b>₹${d.price}</b>${step(d.dish_id)}</div></article>`,
+ ${tags(d)}<div class="row"><b>₹${d.price}</b>${step(d)}</div></article>`,
       )
       .join("") +
     (pageSize < dishes.length
@@ -364,7 +364,7 @@ function drawMenu() {
     (dishes
       .map(
         (d) =>
-          `<div class="row line"><div><b>${esc(d.name)}</b>${tags(d)}<strong>₹${d.price} · ${d.eta_minutes} min</strong></div>${step(d.dish_id)}</div>`,
+          `<div class="row line"><div><b>${esc(d.name)}</b>${tags(d)}<strong>₹${d.price} · ${d.eta_minutes} min</strong></div>${step(d)}</div>`,
       )
       .join("") ||
       '<p class="empty">No match. Try another search or remove a filter.</p>');
@@ -419,7 +419,7 @@ function lines(data, edit = false) {
   return data.items
     .map(
       (i) =>
-        `<div class="row line"><div><b>${esc(i.name)}</b><small>${i.quantity} × ₹${i.price} · ₹${i.line_total}</small>${edit ? swapLinks(i) : ""}</div>${edit ? step(i.dish_id) : ""}</div>`,
+        `<div class="row line"><div><b>${esc(i.name)}</b><small>${i.quantity} × ₹${i.price} · ₹${i.line_total}</small>${edit ? swapLinks(i) : ""}</div>${edit ? step(i) : ""}</div>`,
     )
     .join("");
 }

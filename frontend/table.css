@@ -226,3 +226,16 @@ footer { margin-bottom: calc(100px + var(--dock)); }
   }
   .card .meta { min-height: 30px; align-content: start; }
 }
+
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 1000;
+  padding: 12px;
+  background: white;
+  color: #14291c;
+  transform: translateY(-150%);
+}
+.skip-link:focus { transform: none; }
+#heading { scroll-margin-top: 100px; }

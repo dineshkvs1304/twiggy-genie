@@ -4,6 +4,8 @@ import os
 import re
 
 import httpx
+
+from .limits import model_requests
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -26,17 +28,17 @@ WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "do": 2, "teen": 3}
 
 
 def local_search(text):
-    text = text.replace(",", " ").replace("₹", " ").strip(" .!")
+    text = " ".join(text.replace(",", " ").replace("₹", " ").strip(" .!").split())
     text = re.sub(r"^(?:please\s+)?(?:find|show)(?:\s+me)?\s+", "", text)
     args = {"avoid": []}
     for field, pattern in [
         ("budget", r"\b(?:under|below|within|up to|budget of)\s+(\d+)\b(?!\s*min)"),
         ("minutes", r"\b(?:(?:that arrives |delivered )?(?:in|within|under) )?(\d+)\s*min(?:ute)?s?\b"),
     ]:
-        match = re.search(pattern, text)
-        if match:
-            args[field] = int(match[1])
-            text = text[:match.start()] + " " + text[match.end():]
+        limits = [int(m[1]) for m in re.finditer(pattern, text)]
+        if limits:
+            args[field] = min(limits)
+            text = re.sub(pattern, " ", text)
     tags = "|".join(sorted(TAGS | ALIASES.keys(), key=len, reverse=True))
     def exclude(match):
         tag = match[1] or match[2]
@@ -99,7 +101,7 @@ async def read_tool(response):
 
 async def suggest(message, *, stream=False):
     key = os.getenv("GROQ_API_KEY")
-    if not key:
+    if not key or model_requests.retry_after():
         return None
     tool = dict(name="find_food", description="Extract food search constraints. Use singular dish names.",
                 parameters=Search.model_json_schema())
@@ -125,7 +127,20 @@ async def suggest(message, *, stream=False):
 
 def spoken_request(text):
     """Normalize speech variations after processing literal checkout replies."""
-    text = text.rstrip("?.!।")
+    text = text.rstrip("?.!।").replace("’", "'")
+    text = re.sub(r"\bi'm\b", "i am", text)
+    text = re.sub(r"^i need ", "i want ", text)
+    text = re.sub(r"\bhalf an hour\b", "30 minutes", text)
+    text = re.sub(r"\b(?:avoid|allergic to|i am allergic to) ", "without ", text)
+    # Expand coordinated exclusions before the meal planner splits on "and".
+    tags = "|".join(sorted(TAGS | ALIASES.keys(), key=len, reverse=True))
+    def exclusions(match):
+        parts = re.findall(rf"\b(?:{tags})\b", match[0])
+        return " ".join("without " + tag for tag in parts)
+    text = re.sub(rf"\b(?:without|no) (?:{tags})\b(?:\s*(?:,\s*(?:(?:and|or) )?|(?:and|or) )(?:{tags})\b)*",
+                  exclusions, text)
+    if re.search(rf"\bwithout (?:{tags})\b,?\s+(?:and|or) ", text):
+        return "unsupported negation"
     text = re.sub(r"(?<=\d),(?=\d{3}\b)", "", text)
     text = re.sub(r"^(?:please )?(?:can|could|would) you (?:please )?", "", text)
     text = re.sub(r"^(?:i'd like|i would like|bring me|can i get|can i have) ", "i want ", text)

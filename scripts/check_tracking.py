@@ -1,7 +1,10 @@
-"""Exercise authenticated SSE in a real local browser, including a lost connection."""
+"""Exercise authenticated SSE in a browser, including a lost connection."""
 import os
 
 from playwright.sync_api import expect, sync_playwright
+
+
+ORIGIN = os.getenv("TWIGGY_TEST_ORIGIN", "http://127.0.0.1:8000").rstrip("/")
 
 
 def send(page, message):
@@ -29,7 +32,7 @@ def check(page):
           return response;
         };
     """)
-    page.goto("http://127.0.0.1:8000/")
+    page.goto(ORIGIN + "/", timeout=90000)
     expect(page.locator(".card").first).to_be_visible()
     send(page, "order fruit custard")
     tracker = page.locator("#chat-delivery")
