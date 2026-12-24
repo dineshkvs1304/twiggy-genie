@@ -11,7 +11,7 @@ concurrency: hosted-twiggy
 jobs:
   simulator:
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 25
     env:
       TWIGGY_TEST_ORIGIN: https://twiggy-genie-45iy.onrender.com
       PYTHONUNBUFFERED: "1"
@@ -35,9 +35,14 @@ jobs:
       - name: Evaluate supplied intents
         if: ${{ !cancelled() }}
         run: python scripts/evaluate_genie.py
+      - name: Check six opt-in alternatives separately
+        if: ${{ !cancelled() }}
+        run: python scripts/check_recovery.py
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
           name: hosted-intents
-          path: reports/hosted.json
+          path: |
+            reports/hosted.json
+            reports/recovery.json
           retention-days: 7
