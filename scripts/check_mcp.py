@@ -1,12 +1,13 @@
-"""Exercise all fourteen tools over real Streamable HTTP on a simulated local store."""
+"""Exercise all fourteen tools over Streamable HTTP on the Twiggy simulator."""
 import asyncio
+import os
 from contextlib import asynccontextmanager
 
 import httpx
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
-BASE = "http://127.0.0.1:8000"
+BASE = os.environ.get("TWIGGY_TEST_ORIGIN", "http://127.0.0.1:8000").rstrip("/")
 REQUIRED = {"search_restaurants", "get_menu", "add_to_cart", "view_cart",
             "preview_order", "place_order", "track_order", "cancel_order"}
 
@@ -18,7 +19,7 @@ def check(value, message):
 
 @asynccontextmanager
 async def client(*, city="Bengaluru", diet="veg", allergens=("peanut",), budget=3000):
-    async with httpx.AsyncClient(base_url=BASE, trust_env=False, timeout=30) as http:
+    async with httpx.AsyncClient(base_url=BASE, trust_env=False, timeout=90) as http:
         r = await http.post("/api/eval/token", json=dict(
             city=city, diet=diet, allergens=list(allergens), budget=budget))
         http.headers["Authorization"] = "Bearer " + r.raise_for_status().json()["token"]
