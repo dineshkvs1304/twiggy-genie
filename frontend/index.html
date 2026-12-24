@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#fffaf6" />
+    <link rel="preload" as="image" href="/images/dum-biryani.webp" />
     <title>Twiggy • Food delivery</title>
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/discovery.css" />
@@ -48,12 +49,17 @@
             maxlength="120"
             id="query"
         /></label>
-        <button class="plain" data-act="orders" aria-label="Orders">
-          <i data-icon="receipt-text"></i><span>Orders</span>
-        </button>
-        <button class="plain" data-act="account" aria-label="Account">
-          <i data-icon="user-round"></i><span id="identity">Sign in</span>
-        </button>
+        <div class="shortcuts" role="group" aria-label="Shortcuts">
+          <button class="mobile" data-act="browse"><i data-icon="utensils"></i>Browse</button>
+          <button class="mobile" data-act="find"><i data-icon="search"></i>Search</button>
+          <button class="mobile" data-act="assistant"><i data-icon="sparkles"></i>Genie</button>
+          <button class="plain" data-act="orders" aria-label="Orders">
+            <i data-icon="receipt-text"></i><span>Orders</span>
+          </button>
+          <button class="plain" data-act="account" aria-label="Account">
+            <i data-icon="user-round"></i><span id="identity">Sign in</span>
+          </button>
+        </div>
         <button class="primary" data-act="cart">
           <i data-icon="shopping-bag"></i>Cart <b id="count">0</b>
         </button>
@@ -62,14 +68,14 @@
     <main>
       <section id="hero">
         <div class="intro">
-          <div class="eyebrow"><i data-icon="sparkles"></i> YOUR FOOD ASSISTANT</div>
-          <h1>What’s <em>cooking?</em></h1>
-          <p>Ask Genie to find your next meal.</p>
+          <div class="eyebrow"><i data-icon="sparkles"></i> TWIGGY GENIE</div>
+          <h1>What’s for <br class="mobile"/><em id="meal">dinner</em>?</h1>
+          <p>Tell Genie what you like and how much to spend.</p>
           <form id="ask">
             <input
               aria-label="Ask Genie"
               maxlength="500"
-              placeholder="Spicy, vegetarian, under ₹300…"
+              placeholder="Try “Veg biryani under ₹300”"
               autocomplete="off"
             /><button aria-label="Send to Genie">
               <i data-icon="arrow-right"></i>
@@ -77,13 +83,20 @@
           </form>
           <div class="voice-links">
             <button data-act="microphone" data-id="listen">
-              <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0014 0v-2M12 19v3M9 22h6"/></svg> Speak
+              <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0014 0v-2M12 19v3M9 22h6"/></svg> Talk to Genie
             </button>
             <button data-act="microphone" data-id="wake"><span class="wave" aria-hidden="true">ıǀıǀı</span> Enable “Hey Genie”</button>
           </div>
           <small class="disclosure">Voice auto-sends · Your browser may process audio online</small>
         </div>
       </section>
+      <div class="rail-head">
+        <h2>Browse by cuisine</h2>
+        <div class="rail-buttons">
+          <button data-act="scrollRail" data-id="prev" aria-label="Previous cuisines"><i data-icon="arrow-right"></i></button>
+          <button data-act="scrollRail" data-id="next" aria-label="More cuisines"><i data-icon="arrow-right"></i></button>
+        </div>
+      </div>
       <div id="categories" aria-label="Browse by cuisine" role="group"></div>
       <section class="heading">
         <h2 id="heading">Restaurants near you</h2>
@@ -93,9 +106,9 @@
           ><i data-icon="chevron-down"></i>
         </button>
       </section>
-      <div id="filters"></div>
+      <div id="filters" role="group" aria-label="Filter restaurants"></div>
       <div id="modes"></div>
-      <div id="results" aria-live="polite">Finding nearby restaurants…</div>
+      <div id="results" aria-live="polite"><span class="loading">Finding nearby restaurants…</span></div>
       <footer>
         Simulated food delivery · Cuisine photos are AI-generated illustrations.
       </footer>

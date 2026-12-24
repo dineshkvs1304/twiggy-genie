@@ -10,6 +10,7 @@ export const voiceBar = `<div class="voice-controls">
 <button type="button" id="listen">${mic}<span>Speak</span></button>
 <select id="language" aria-label="Dictation language"><option value="en-IN">English IN</option><option value="hi-IN">हिन्दी IN</option></select>
 <button type="button" id="readback" aria-pressed="false">Audio off</button><button type="button" id="wake" aria-pressed="false">Hey Genie</button></div>
+<div id="listening" hidden aria-hidden="true"><span>Mic on</span><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
 <div id="speech-status" role="status" aria-live="polite"></div>`;
 const errors = {
   "not-allowed":
@@ -41,6 +42,7 @@ function render() {
   const hot = document.querySelector("#wake");
   hot.setAttribute("aria-pressed", String(handsFree));
   hot.textContent = handsFree ? "Stop listening" : "Hey Genie";
+  document.querySelector("#listening").hidden = !active;
   const single = !!active && !handsFree;
   listen.querySelector("span").textContent = single ? "Stop" : "Speak";
   listen.classList.toggle("recording", single);

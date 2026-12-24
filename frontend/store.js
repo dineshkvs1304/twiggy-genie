@@ -21,6 +21,22 @@ const button = (act, label, id = "", style = "outline") =>
 const panel = $("#panel"),
   content = $("#content"),
   actions = $("#actions");
+const hour = Number(new Intl.DateTimeFormat("en-GB", {
+  hour: "2-digit", hourCycle: "h23", timeZone: "Asia/Kolkata",
+}).format(new Date()));
+$("#meal").textContent = hour < 5 ? "supper" : hour < 11 ? "breakfast" :
+  hour < 16 ? "lunch" : hour < 19 ? "snacks" : "dinner";
+
+const rail = $("#categories");
+const previous = $('[data-id="prev"]'), next = $('[data-id="next"]');
+function updateRail() {
+  const end = rail.scrollWidth - rail.clientWidth;
+  $(".rail-buttons").hidden = end <= 1;
+  previous.disabled = rail.scrollLeft <= 1;
+  next.disabled = rail.scrollLeft >= end - 1;
+}
+rail.addEventListener("scroll", updateRail, { passive: true });
+new ResizeObserver(updateRail).observe(rail);
 const cities = ["Bengaluru", "Hyderabad", "Delhi", "Mumbai", "Chennai", "Pune"];
 const photos = {
   "South Indian": [0],
@@ -90,6 +106,7 @@ function openView(name, title, html, controls = "") {
   if (name !== "genie") resetVoice();
   stopTracking();
   view = name;
+  panel.dataset.view = name;
   $("#title").textContent = title;
   content.innerHTML = html;
   actions.innerHTML = controls;
@@ -141,12 +158,12 @@ async function start() {
   await Promise.all([reloadCart(), search()]);
 }
 function chips() {
-  const rail = $("#categories");
   if (!rail.children.length) {
     rail.innerHTML = Object.entries(photos).map(([name, pictures]) =>
       button("category", '<img alt="" src="/images/' + pictures[0] + '.webp">' + esc(name), name, "category")
     ).join("");
   }
+  updateRail();
   for (const tab of rail.children)
     tab.setAttribute("aria-pressed", String(tab.dataset.id === preferences.cuisine));
   $("#filters").innerHTML =
@@ -171,20 +188,35 @@ function chips() {
       )
       .join("") +
     button("genie", icon("sparkles") + "Ask Genie", "", "on");
+  for (const chip of document.querySelectorAll('#filters [data-act="filter"]'))
+    chip.setAttribute("aria-pressed", String(!!preferences[chip.dataset.id]));
   $("#sortText").textContent = sorts[preferences.sort];
 }
 async function search() {
   const current = ++sequence;
   chips();
   const { saved: onlySaved, ...params } = preferences;
-  const res = await api(
-    "restaurants?" +
-      new URLSearchParams({
-        ...params,
-        query: $("#query").value.trim(),
-        limit: 20,
-      }),
-  );
+  const results = $("#results");
+  results.setAttribute("aria-busy", "true");
+  let res;
+  try {
+    res = await api(
+      "restaurants?" +
+        new URLSearchParams({
+          ...params,
+          query: $("#query").value.trim(),
+          limit: 20,
+        }),
+    );
+  } catch (error) {
+    if (current !== sequence) return;
+    restaurants = [];
+    $("#modes").replaceChildren();
+    results.innerHTML = `<div class="empty">Couldn’t load restaurants.${button("retry", "Try again")}</div>`;
+    throw error;
+  } finally {
+    if (current === sequence) results.removeAttribute("aria-busy");
+  }
   if (current !== sequence) return;
   pageSize = 12;
   restaurants = res.restaurants;
@@ -210,9 +242,10 @@ function renderResults() {
         seen[r.cuisine] = index + 1;
         const img = list[index % list.length];
         return `<article><button class="card" data-act="menu" data-id="${esc(id)}">
- <span class="photo"><img src="/images/${img}.webp" alt=""><strong>${icon("clock-3")}${r.eta_minutes} min</strong></span>
+ <span class="photo"><img decoding="async" src="/images/${img}.webp" alt=""><strong>${icon("clock-3")}${r.eta_minutes} min</strong></span>
  <span class="row"><span class="name">${esc(r.name)}</span><b class="rating">★ ${r.rating.toFixed(1)}</b></span>
- <span class="meta"><span>${esc(r.cuisine)} · From ₹${r.min_price}</span> · ${r.distance_km.toFixed(1)} km</span></button>
+ <span class="meta"><span>${esc(r.cuisine)}</span><span>${r.distance_km.toFixed(1)} km</span></span>
+ <span class="card-price">From ₹${r.min_price} ${icon("arrow-up-right")}</span></button>
  <button class="heart ${saved.has(id) ? "on" : ""}" aria-label="Save ${esc(r.name)}" aria-pressed="${saved.has(id)}" data-act="save" data-id="${esc(id)}">${icon("heart")}</button></article>`;
       })
       .join("") ||
@@ -272,6 +305,8 @@ function renderListMode(matches) {
       "dishes",
       mode === "dishes" ? "selected" : "",
     );
+  for (const tab of $("#modes").children)
+    tab.setAttribute("aria-pressed", String(tab.dataset.id === mode));
   $("#results").classList.toggle("dish-grid", mode === "dishes");
   if (mode !== "dishes" || !dishes.length) return false;
   $("#results").innerHTML =
@@ -380,13 +415,20 @@ function lines(data, edit = false) {
     )
     .join("");
 }
+function destination(address, minutes) {
+  return `<section class="destination">${icon("map-pin")}<div>
+    <small>Deliver to</small><strong>${esc(address)}</strong>
+    <span>${icon("clock-3")} Estimated arrival in ${minutes} min</span>
+  </div></section>`;
+}
+
 function showCart() {
   openView(
     "cart",
     "Your cart",
     cart.items.length
-      ? lines(cart, true) +
-          `<div class="budget"><div class="row"><b>₹${cart.total} of ₹${cart.budget}</b><span>₹${cart.remaining} left</span></div><progress value="${cart.total}" max="${cart.budget}"></progress><small>Estimated arrival · ${cart.eta_minutes} min</small></div>${button("clear", "Empty cart", "", "clear")}`
+      ? destination(user.address || user.city, cart.eta_minutes) + lines(cart, true) +
+          `<div class="budget"><div class="row"><b>₹${cart.total} of ₹${cart.budget}</b><span>₹${cart.remaining} left</span></div><progress value="${cart.total}" max="${cart.budget}"></progress><small>Budget for this order</small></div>${button("clear", "Empty cart", "", "clear")}`
       : '<div class="empty">Your cart is empty.</div>',
     cart.items.length
       ? button("preview", "Review order · ₹" + cart.total, "", "primary") +
@@ -428,8 +470,9 @@ async function review() {
   openView(
     "preview",
     "Review your order",
-    lines(p) +
-      `<p class="line">${esc(p.delivery_address.address)} · ${p.eta_minutes} min</p><p class="line">Simulated delivery · No payment collected</p>`,
+    destination(p.delivery_address.address, p.eta_minutes) + lines(p) +
+      `<div class="row checkout-total"><strong>Total</strong><strong>₹${p.total}</strong></div>
+       <p class="simulation">Simulated delivery · No payment collected</p>`,
     button("confirm", "Yes, place order · ₹" + p.total, "", "primary") +
       button("cart", "Back to cart"),
   );
@@ -767,6 +810,7 @@ async function send(text) {
 }
 $("#ask").onsubmit = (e) => {
   e.preventDefault();
+  if (!user || !cart) return location.reload();
   const input = $("#ask input");
   run(async () => {
     const text = input.value.trim();
@@ -786,6 +830,15 @@ const group = groupControls({
 });
 const commands = {
   ...group.commands,
+  browse: () => $(".rail-head").scrollIntoView({block: "start"}),
+  find: () => { $("#query").focus(); $("#query").scrollIntoView({block: "center"}); },
+  assistant: chatPanel,
+  scrollRail: (direction) => rail.scrollBy({
+    left: (direction === "prev" ? -1 : 1) * rail.clientWidth * 0.8,
+    behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+  }),
+  reload: () => location.reload(),
+  retry: () => user ? search() : location.reload(),
   personal: () => forYou(),
   memory: (action) => forYou(action),
   forget: () =>
@@ -921,7 +974,9 @@ const commands = {
 };
 document.addEventListener("click", (event) => {
   const b = event.target.closest("[data-act]");
-  if (b) run(() => commands[b.dataset.act](b.dataset.id));
+  if (!b) return;
+  if ((!user || !cart) && b.dataset.act !== "reload") return location.reload();
+  run(() => commands[b.dataset.act](b.dataset.id));
 });
 for (const element of document.querySelectorAll("main, header"))
   element.inert = true;
@@ -935,7 +990,14 @@ window.addEventListener("hashchange", () => {
   if (captureInvite()) run(commands.groups);
 });
 captureInvite();
-run(start).finally(() => {
+run(async () => {
+  try {
+    await start();
+  } catch (error) {
+    $("#results").innerHTML = `<div class="empty">We couldn’t connect to Twiggy.${button("reload", "Reload storefront")}</div>`;
+    throw error;
+  }
+}).finally(() => {
   if (user && sessionStorage.pendingInvite) run(commands.groups);
   for (const element of document.querySelectorAll("main, header"))
     element.inert = false;

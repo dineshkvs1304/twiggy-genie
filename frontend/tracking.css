@@ -85,3 +85,19 @@
     font-size: 19px;
   }
 }
+
+.delivery li span { display: flex; gap: 9px; align-items: center; }
+.delivery li span::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #e4dbd4;
+}
+.delivery li.passed span::before { background: var(--green); }
+.delivery:not([data-status=DELIVERED],[data-status=CANCELLED]) .delivery-meter .passed:has(+ i:not(.passed)),
+.delivery:not([data-status=DELIVERED],[data-status=CANCELLED]) .passed:has(+ li:not(.passed)) span::before {
+  background: var(--hot);
+  animation: in-transit 1.2s ease-in-out infinite alternate;
+}
+@keyframes in-transit { to { opacity: .45; } }

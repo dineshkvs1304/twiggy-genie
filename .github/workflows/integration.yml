@@ -4,6 +4,8 @@ on:
   push:
     paths:
       - backend/**
+      - frontend/**
+      - scripts/check_layout.py
       - scripts/check_adversarial.py
       - .github/workflows/integration.yml
 permissions:
@@ -22,6 +24,7 @@ jobs:
         options: --health-cmd pg_isready --health-interval 3s --health-timeout 5s --health-retries 10
     env:
       DATABASE_URL: postgresql://postgres:simulator@127.0.0.1:5432/postgres
+      CHROMIUM_PATH: /usr/bin/google-chrome
       TWIGGY_PUBLIC_URL: https://localhost
     steps:
       - uses: actions/checkout@v4
@@ -30,7 +33,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install -q -r backend/requirements-agent.txt
+      - run: python -m pip install -q -r backend/requirements-agent.txt playwright==1.56.0
       - name: Prepare isolated catalogue
         run: |
           echo "TWIGGY_JWT_SECRET=$(openssl rand -hex 40)" >> "$GITHUB_ENV"
@@ -46,3 +49,15 @@ jobs:
           python scripts/check_adversarial.py
           python scripts/evaluate_genie.py
           python scripts/check_recovery.py
+          mkdir -p "$RUNNER_TEMP/layout"
+          LAYOUT_DIR="$RUNNER_TEMP/layout" python scripts/check_layout.py
+          python scripts/check_storefront.py
+          python scripts/check_genie_ui.py
+          python scripts/check_voice.py
+          python scripts/check_tracking.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: viewport-checks
+          path: ${{ runner.temp }}/layout/*.jpg
+          retention-days: 3

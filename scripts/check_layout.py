@@ -1,0 +1,44 @@
+"""Layout and failed catalogue recovery with a synthetic guest on the test server."""
+import os
+from pathlib import Path
+
+from playwright.sync_api import expect, sync_playwright
+
+
+def exercise(page):
+    page.route("**/api/restaurants?*", lambda route: route.fulfill(status=503, json={}), times=1)
+    page.goto("http://127.0.0.1:8000/")
+    page.get_by_role("button", name="Reload storefront").click()
+    expect(page.locator(".card").first).to_be_visible()
+    page.evaluate("document.fonts.ready")
+    for width in (1440, 1024, 768, 640, 390, 360, 320):
+        page.set_viewport_size({"width": width, "height": 900})
+        assert page.evaluate("document.body.scrollWidth <= innerWidth"), width
+        assert page.locator("#hero").evaluate("el => el.scrollWidth <= el.clientWidth"), width
+        assert page.locator(".shortcuts").is_visible()
+        if width in (1440, 390, 320) and os.getenv("LAYOUT_DIR"):
+            page.screenshot(path=Path(os.environ["LAYOUT_DIR"]) / f"home-{width}.jpg")
+    page.click('[data-act="scrollRail"][data-id="next"]')
+    page.wait_for_function("document.querySelector('#categories').scrollLeft > 5")
+    page.click('[data-act="find"]')
+    expect(page.locator("#query")).to_be_focused()
+    page.route("**/api/restaurants?*", lambda route: route.fulfill(status=503, json={}), times=1)
+    page.fill("#query", "dosa")
+    page.get_by_role("button", name="Try again").click()
+    expect(page.locator(".card").first).to_be_visible()
+    expect(page.locator("#heading")).to_have_text("Search results")
+    page.click('[data-act="assistant"]')
+    expect(page.locator("#panel")).to_have_attribute("data-view", "genie")
+    page.click('[data-act="close"]')
+    page.click('[data-act="browse"]')
+    expect(page.locator(".rail-head")).to_be_in_viewport()
+    print("LAYOUT AND RECOVERY PASSED")
+
+
+if __name__ == "__main__":
+    with sync_playwright() as driver:
+        browser = driver.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
+        try:
+            exercise(browser.new_page(reduced_motion="reduce"))
+        finally:
+            browser.close()

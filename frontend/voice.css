@@ -62,3 +62,28 @@
  .voice-controls{grid-template-columns:1fr 1fr}
  .voice-controls button,.voice-controls select{padding:6px}
 }
+
+#listening:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 36px;
+  margin-bottom: 6px;
+  background: #fff2ea;
+  color: #ab330b;
+  border-radius: 16px;
+  font-weight: 750;
+  font-size: 13px;
+}
+#listening span { margin-right: 6px; }
+#listening i {
+  height: 15px;
+  width: 3px;
+  border-radius: 3px;
+  background: currentColor;
+  animation: listening .65s ease-in-out infinite alternate;
+}
+#listening i:nth-child(even) { animation-delay: -.4s; }
+#listening i:nth-child(3n) { animation-delay: -.2s; }
+@keyframes listening { from { transform: scaleY(.32); } to { transform: scaleY(1.25); } }
