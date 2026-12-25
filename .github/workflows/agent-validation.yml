@@ -1,0 +1,48 @@
+name: Verify deployed agent
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/agent-validation.yml]
+permissions:
+  contents: read
+concurrency: hosted-twiggy
+env:
+  TWIGGY_TEST_ORIGIN: https://twiggy-genie-45iy.onrender.com
+  PYTHONUNBUFFERED: "1"
+  CHROMIUM_PATH: /usr/bin/google-chrome
+jobs:
+  conversations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -q mcp==1.29.0 httpx==0.28.1 playwright==1.56.0
+      - name: Confirm live model output, prices and cart state
+        run: python scripts/check_live_agent.py
+      - name: Validate voice shutdown and wake word
+        if: ${{ !cancelled() }}
+        run: python scripts/check_voice.py
+      - name: Count matching catalogue rows by city
+        if: ${{ !cancelled() }}
+        run: python scripts/check_catalogue_gaps.py
+      - name: Run the original 40 tasks
+        if: ${{ !cancelled() }}
+        run: python scripts/evaluate_genie.py
+      - name: Verify recovery without counting it as original success
+        if: ${{ !cancelled() }}
+        run: python scripts/check_recovery.py
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: deployed-agent-measurements
+          path: |
+            reports/hosted.json
+            reports/availability.json
+            reports/recovery.json
+          retention-days: 7
