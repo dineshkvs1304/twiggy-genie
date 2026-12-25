@@ -49,7 +49,8 @@ async def verify():
             assert "model_start" in trace, "Provider not invoked"
             assert trace.get("model_end", {}).get("validated"), "No validated provider output"
             result = trace["done"]
-            assert result["source"] == "groq" and result["status"] == "suggestion"
+            assert result.get("source") == "groq" and result["status"] == "suggestion", result["status"]
+            assert "dosa" in result["dish"]["name"].casefold(), "Irrelevant suggestion"
             assert result["options"] and result["quantity"] == 1
             for item in result["options"]:
                 assert item["price"] <= 450 and item["veg_type"] == "veg"

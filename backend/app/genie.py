@@ -421,9 +421,18 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
         if not choices and request.query and available > 0 and not specific:
             usage = {}
             enabled = bool(os.getenv("GROQ_API_KEY"))
+            names = []
+            if enabled:
+                broad = request.model_copy(update={"query": ""})
+                eligible = await matches_for(call, broad, available)
+                names = sorted({item["name"].split(" (", 1)[0] for item in eligible})
+                if not names:
+                    return unavailable(state, request, version, available)
             if enabled and emit:
                 emit("model_start", {"provider": "groq"})
-            parsed = await suggest(message, stream=emit is not None, usage=usage)
+            parsed = await suggest(message, stream=emit is not None, usage=usage, names=names)
+            if parsed and names and parsed.query not in names:
+                parsed = None
             if enabled and emit:
                 emit("model_end", {"provider": "groq", "validated": parsed is not None, "usage": usage})
             if parsed and parsed.query.strip() and set(parsed.avoid) <= TAGS:

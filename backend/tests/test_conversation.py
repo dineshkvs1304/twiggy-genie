@@ -1,3 +1,4 @@
+import os
 import unittest
 from unittest.mock import AsyncMock, patch
 
@@ -110,6 +111,25 @@ class ConversationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.calls[-1][1]["max_eta"], 25)
         self.assertEqual(self.calls[-1][1]["max_price"], 200)
         self.assertTrue(all("peanut" not in item["allergens"] for item in result["options"]))
+
+    @patch.dict(os.environ, {"GROQ_API_KEY": "test"})
+    async def test_model_only_sees_eligible_dish_names(self):
+        async def search(name, **args):
+            if name == "search_restaurants" and not args["query"]:
+                args["query"] = "dosa"
+            return await self.tool(name, **args)
+
+        model = AsyncMock(return_value=Search(query="Plain Dosa"))
+        with patch("backend.app.genie.suggest", model):
+            await turn("rice crepe no peanuts", self.state, search, str, str)
+        self.assertEqual(model.await_args.kwargs["names"], ["Plain Dosa", "Rava Dosa"])
+
+    @patch.dict(os.environ, {"GROQ_API_KEY": "test"})
+    async def test_no_eligible_candidates_skips_model(self):
+        with patch("backend.app.genie.suggest", AsyncMock()) as model:
+            reply = await self.ask("find a crunchy snack under 1")
+        self.assertEqual(reply["status"], "no_match")
+        model.assert_not_awaited()
 
     async def test_model_cannot_invent_allergen(self):
         with patch("backend.app.genie.suggest", AsyncMock(return_value=Search(query="dosa", avoid=["unknown"]))):
