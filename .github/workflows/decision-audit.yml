@@ -1,0 +1,34 @@
+name: Hosted decision audit
+on:
+  workflow_dispatch:
+  push:
+    branches: [evaluation-audit]
+    paths: [.github/workflows/decision-audit.yml]
+permissions:
+  contents: read
+jobs:
+  hosted:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      TWIGGY_TEST_ORIGIN: https://twiggy-genie-45iy.onrender.com
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sha256sum -c scripts/catalogue.sha256
+      - run: pip install -q mcp==1.29.0 httpx==0.28.1
+      - name: Measure first and repeat health requests
+        run: |
+          for i in 1 2; do
+            curl -fsS --max-time 150 -o /dev/null -w "response $i %{http_code} %{time_total}s\n" "$TWIGGY_TEST_ORIGIN/health"
+          done
+      - run: |
+          rm -f reports/hosted.json reports/recovery.json
+          python scripts/evaluate_genie.py
+          python scripts/check_recovery.py
+          python scripts/check_decisions.py
+      - run: python scripts/check_live_agent.py
