@@ -59,6 +59,15 @@ class CachePolicy:
         async def respond(message):
             if message["type"] == "http.response.start":
                 headers = message.setdefault("headers", [])
+                headers.extend([
+                    (b"x-content-type-options", b"nosniff"),
+                    (b"referrer-policy", b"no-referrer"),
+                    (b"permissions-policy", b"microphone=(self), camera=()"),
+                ])
+                if scope["path"] in {"/", "/index.html"}:
+                    headers.append((b"content-security-policy",
+                                    b"default-src 'self'; object-src 'none'; base-uri 'none'; "
+                                    b"form-action 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'"))
                 if private:
                     headers[:] = [(k, v) for k, v in headers if k.lower() != b"cache-control"]
                     headers.append((b"cache-control", b"no-store"))

@@ -25,7 +25,9 @@ def clarify(question="Which dish or cuisine would you like?"):
 
 
 def compatible(item, request):
-    return (not set(item["allergens"]).intersection(request.avoid)
+    return ((not request.nonveg or item["veg_type"] == "nonveg")
+            and (not request.eggetarian or item["veg_type"] in {"veg", "egg"})
+            and not set(item["allergens"]).intersection(request.avoid)
             and (not request.jain or item["jain_friendly"])
             and (not (request.veg or request.jain) or item["veg_type"] == "veg")
             and (not request.minutes or item["eta_minutes"] <= request.minutes))
@@ -56,7 +58,7 @@ async def matches_for(call, request, available, ceiling=5):
     results = await call("search_restaurants", query=request.query, limit=20,
                          max_price=price, max_eta=request.minutes,
                          min_spice=3 if request.spicy else 0, max_spice=ceiling,
-                         veg=True if request.veg or request.jain else None)
+                         veg=True if request.veg or request.jain else False if request.nonveg else None)
     choices = [dict(dish, restaurant=restaurant.get("name", ""), cuisine=restaurant.get("cuisine", ""))
             for restaurant in results["restaurants"]
             for dish in restaurant["matching_dishes"]
@@ -124,14 +126,18 @@ async def alternatives(call, state, retry, cart):
 
 
 async def refine_search(call, state, previous, text, cart):
-    """Change one filter on a pending search. Never edit a cart from a search reply."""
+    """Refine pending suggestions without editing the cart."""
     quantity = EDIT.fullmatch(text) or re.fullmatch(r"(?:just |try |for )?(one|two|three|four|[1-9]\d?)(?: portions?)?", text)
     ceiling = re.fullmatch(r"(?:under|within|up to|budget of) ₹?([1-9]\d{0,5})", text)
     eta = re.fullmatch(r"(?:in |within |under )?([1-9]\d{0,2}) ?min(?:ute)?s?", text)
     extra = None
+    has_count = False
     if not (quantity or ceiling or eta):
         filters = re.sub(r"^(?:also|and|make it|keep it) ", "", text)
-        if not re.match(r"^(?:without |no |veg\b|vegetarian\b|jain\b|mild\b|spicy\b|.*[ -]free$)", filters):
+        has_count = bool(re.match(r"^(?:one|two|three|four|[1-9]\d?) ", filters))
+        if not has_count and not re.match(
+            r"^(?:under |within |in |without |no |veg\b|vegetarian\b|jain\b|mild\b|spicy\b|.*[ -]free$)", filters
+        ):
             return None
         try:
             extra = local_search(filters)
@@ -153,6 +159,10 @@ async def refine_search(call, state, previous, text, cart):
     elif ceiling:
         request.budget = min(int(ceiling[1]), cart["budget"])
     elif extra:
+        if has_count:
+            request.quantity = extra.quantity
+        if request.nonveg and (extra.jain or extra.veg):
+            return clarify("Should I start a fresh vegetarian search?")
         request.avoid = sorted(set(request.avoid + extra.avoid))
         request.veg |= extra.veg
         request.jain |= extra.jain
@@ -218,7 +228,9 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
     if text in {"no", "nahi", "stop", "cancel", "नहीं"}:
         return answer("stopped", "Checkout stopped. Your cart is unchanged.")
     text = normalize(spoken_request(text))
-    if re.search(r"\b(?:non[ -]?veg(?:etarian)?|vegan|eggetarian)\b", text):
+    if text == "unsupported number":
+        return clarify("What whole number of portions and rupee limit should I use?")
+    if re.search(r"\bvegan\b", text):
         return clarify("I can filter by your saved diet, veg or Jain. Which specific dish should I search for?")
     if text == "unsupported negation":
         return clarify("I paused that request. Which dish or change do you want?")
@@ -268,6 +280,9 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
             text = f"add option {number + 1}"
     if not items:
         state.pop("preferences", None)
+    elif state.get("preferences"):
+        present = {item["dish_id"] for item in items}
+        state["preferences"] = {k: v for k, v in state["preferences"].items() if k in present}
     if text in {"add both", "add all", "add the meal"}:
         if not meal or meal["args"]["expected_version"] != version:
             return clarify("That meal is no longer active. What should I find?")
@@ -314,6 +329,19 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
         return answer("cart", f'Cart total ₹{cart["total"]}.', cart=cart)
     if text in {"checkout", "preview", "place order", "place my order"}:
         return await preview(call, state, seal) if items else clarify()
+    bounded_edit = re.fullmatch(r"make it (one|two|three|four|[1-9]\d?) (?:under|within|below) ₹?([1-9]\d{0,5})", text)
+    if bounded_edit:
+        if len(items) != 1:
+            return clarify("Which single cart item should I change?")
+        item = items[0]
+        count = WORDS.get(bounded_edit[1]) or int(bounded_edit[1])
+        cap = min(int(bounded_edit[2]), cart["budget"])
+        total = item["price"] * count
+        if total > cap:
+            return clarify(f"{count} portions cost ₹{total}, above ₹{cap}. What quantity should I use?")
+        await call("update_cart", dish_id=item["dish_id"], quantity=count,
+                   expected_version=version, max_total=cap)
+        return await preview(call, state, seal)
     edit = EDIT.fullmatch(text)
     swap = re.fullmatch(r"(?:swap|replace) (?:the )?(.+?) (?:for|with) (?:something )?less spicy", text)
     target = swap[1] if swap else "it"
@@ -397,6 +425,8 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
         except ValueError:
             return clarify("What quantity and budget should I use?")
         if not request:
+            if re.search(r"\b(allergic|allergy|without|avoid|free|no)\b", text):
+                return clarify("I can’t verify that restriction from the menu. Which listed allergen should I exclude?")
             return clarify()
         available = min(cart["budget"], request.budget or cart["budget"]) - cart["total"]
         choices = await matches_for(call, request, available)
@@ -437,6 +467,8 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
                 emit("model_end", {"provider": "groq", "validated": parsed is not None, "usage": usage})
             if parsed and parsed.query.strip() and set(parsed.avoid) <= TAGS:
                 parsed.avoid = sorted(set(parsed.avoid + request.avoid))
+                parsed.nonveg = request.nonveg
+                parsed.eggetarian |= request.eggetarian
                 parsed.veg |= request.veg
                 parsed.jain |= request.jain
                 if request.mild or request.spicy:
@@ -460,5 +492,5 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
     await call("add_to_cart", dish_id=dish["dish_id"], quantity=request.quantity,
                expected_version=version, max_total=request.budget)
     state.setdefault("preferences", {})[dish["dish_id"]] = request.model_dump(
-        include={"avoid", "minutes", "veg", "jain"})
+        include={"avoid", "minutes", "veg", "jain", "nonveg", "eggetarian"})
     return await preview(call, state, seal)

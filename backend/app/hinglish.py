@@ -67,6 +67,8 @@ def normalize(text):
     text = re.sub(r"^(?:mujhe|mere liye) ", "", text)
     text = re.sub(r"₹?\s*(\d+)\s*(?:rs\.?|rupees|rupaye|rupay)?\s+ke (?:andar|under)\b", r" under \1 ", text)
     text = re.sub(r"(\d+)\s*(?:min|minutes?|mins) (?:mein|me)\b", r"in \1 minutes", text)
+    text = re.sub(r"\bbina (\w+) (?:aur|and) (\w+)(?: ke)?\b", r"without \1 without \2", text)
+    text = re.sub(r"\b(\w+) (?:aur|and) (\w+) ke bina\b", r"without \1 without \2", text)
     text = re.sub(r"\b(\w+) ke bina\b", r"without \1", text)
     text = re.sub(r"\bbina (\w+)(?: ke)?\b", r"without \1", text)
     text = re.sub(r"\b(?:dikhao|kuch|batao|khana)\b", " ", text)

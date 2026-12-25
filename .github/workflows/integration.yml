@@ -54,6 +54,8 @@ jobs:
           python scripts/check_genie_ui.py
           python scripts/check_voice.py
           python scripts/check_concurrency.py
+          python scripts/check_followups.py
+          python scripts/check_conversation.py
           python scripts/check_groups.py
           python scripts/check_memory.py
           python scripts/check_tracking.py

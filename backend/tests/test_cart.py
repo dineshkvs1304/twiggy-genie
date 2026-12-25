@@ -136,3 +136,19 @@ class CartTests(unittest.TestCase):
         self.add(quantity=2)
         self.assertEqual(self.swap("D0001").status_code, 409)
         self.assertEqual(self.cart()["total"], 456)
+
+    def test_edit_sets_tighter_limit_for_followup(self):
+        self.add()
+        result = self.client.put("/api/cart/items/D0009", headers=self.headers,
+                                 json=dict(quantity=1, expected_version=1, max_total=400))
+        self.assertEqual(result.json()["budget"], 400)
+        self.assertEqual(self.add().json()["error"], "BUDGET_EXCEEDED")
+        self.assertEqual(self.cart()["item_count"], 1)
+
+    def test_edit_cannot_raise_existing_limit(self):
+        self.add(max_total=400)
+        before = self.cart()
+        result = self.client.put("/api/cart/items/D0009", headers=self.headers,
+                                 json=dict(quantity=2, expected_version=1, max_total=500))
+        self.assertEqual(result.json()["error"], "BUDGET_EXCEEDED")
+        self.assertEqual(self.cart(), before)

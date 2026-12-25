@@ -5,7 +5,6 @@ import os
 import re
 
 import httpx
-
 from pydantic import BaseModel, ConfigDict, Field
 
 from .limits import model_requests
@@ -21,6 +20,8 @@ class Search(BaseModel):
     mild: bool = False
     quick: bool = False
     veg: bool = False
+    nonveg: bool = False
+    eggetarian: bool = False
     jain: bool = False
     avoid: list[str] = Field(default_factory=list, max_length=10)
 
@@ -28,12 +29,16 @@ class Search(BaseModel):
 ALIASES = {"milk": "dairy", "peanuts": "peanut", "groundnut": "peanut",
            "soya": "soy", "eggs": "egg", "tree nuts": "tree_nut",
            "tree nut": "tree_nut", "groundnuts": "peanut", "moongfali": "peanut",
-           "doodh": "dairy", "lactose": "dairy"}
+           "doodh": "dairy", "lactose": "dairy",
+           "peanut oil": "peanut", "groundnut oil": "peanut",
+           "tree-nuts": "tree_nut", "tree-nut": "tree_nut",
+           "tree_nuts": "tree_nut", "cashew": "tree_nut",
+           "cashews": "tree_nut", "almond": "tree_nut", "almonds": "tree_nut"}
 TAGS = {"peanut", "shellfish", "dairy", "egg", "soy", "gluten", "tree_nut"}
 WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "do": 2, "teen": 3}
 
 
-ALLERGEN_PATTERN = "|".join(sorted(TAGS | ALIASES.keys(), key=len, reverse=True))
+ALLERGEN_PATTERN = "|".join(sorted(TAGS | ALIASES.keys(), key=lambda tag: (-len(tag), tag)))
 
 
 def local_search(text):
@@ -54,13 +59,19 @@ def local_search(text):
         args["avoid"].append(ALIASES.get(tag, tag))
         return " "
     text = re.sub(rf"\b(?:i am allergic to |without |no )({tags})\b|\b({tags})[ -]free\b", exclude, text)
-    for key, pattern in [("quick", "quick|fast delivery|asap|jaldi"),
+    args["avoid"] = list(dict.fromkeys(args["avoid"]))
+    for key, pattern in [("nonveg", "non[ -]?veg(?:etarian)?"), ("eggetarian", "eggetarian"),
+                         ("quick", "quick|fast delivery|asap|jaldi"),
                          ("mild", "mild|low spice"), ("spicy", "spicy|teekha|tikha"), ("veg", "veg|vegetarian"), ("jain", "jain")]:
         if re.search(rf"\b({pattern})\b", text):
             args[key] = True
             text = re.sub(rf"\b({pattern})\b", " ", text)
+    if args.get("nonveg") and any(args.get(key) for key in ("veg", "jain", "eggetarian")):
+        return None
     text = re.sub(r"\b(order from|order|add|get me|i want|i am|please|something|whatever they recommend|for the office|a|food|dinner|lunch|light|chahiye)\b", " ", text)
     text = " ".join(text.split())
+    if text in {"options", "dishes", "choices"}:
+        text = ""
     number = re.match(r"^(\d+|one|two|three|four)\b", text) or re.search(r"for (\d+|one|two|three|four)$", text)
     if number:
         args["quantity"] = WORDS.get(number[1], number[1])
@@ -135,8 +146,11 @@ def model_schema(names):
 
 async def suggest(message, *, stream=False, usage=None, names=()):
     key = os.getenv("GROQ_API_KEY")
-    # Keep credentials and contact details out of external inference.
-    if not key or re.search(r"@|https?://|\b(?:token|password|bearer|api key)\b|(?:\d[ -]?){9}", message, re.I):
+    # Refuse likely credentials, contact details and links before external inference.
+    if not key or re.search(
+        r"@|[a-z]+://|\b(?:token|password|bearer|api[ _-]?key|secret|otp)\b"
+        r"|(?:\d[ -]?){9}|\b(?:gsk_|npg_|ghp_|sk-|github_pat_)[a-z0-9_-]{8,}", message, re.I
+    ):
         return None
     if model_requests.retry_after():
         return None
@@ -176,6 +190,11 @@ async def suggest(message, *, stream=False, usage=None, names=()):
 def spoken_request(text):
     """Normalize speech variations after processing literal checkout replies."""
     text = text.rstrip("?.!।").replace("’", "'")
+    text = re.sub(r"\s*[&+]\s*", " and ", text)
+    if re.search(r"(?<!\w)(?:-\d+|\d+[./]\d+)\b", text):
+        return "unsupported number"
+    text = re.sub(r"\b(?:no|without|avoid|allergic to) nuts\b", "without peanut without tree nuts", text)
+    text = re.sub(r"\b(?:nut|nuts)[ -]free\b", "without peanut without tree nuts", text)
     text = re.sub(r"\bi'm\b", "i am", text)
     text = re.sub(r"^i need ", "i want ", text)
     text = re.sub(r"\bhalf an hour\b", "30 minutes", text)
@@ -189,14 +208,16 @@ def spoken_request(text):
     text = re.sub(r"\bi have (?:an? )?(?=[a-z]+ allergy\b)", "", text)
     text = re.sub(r"\b(?:peanut|peanuts|tree nuts|milk|dairy|egg|soy|gluten|shellfish) allergy\b",
                   lambda m: "without " + m[0].removesuffix(" allergy"), text)
+    # A conjunction before a restriction does not introduce a new dish.
+    text = re.sub(r"\band (?=(?:without|no|under|below|within|in|up to|i am|that arrives)\b)", "", text)
     # Expand coordinated exclusions before the meal planner splits on "and".
     tags = ALLERGEN_PATTERN
     def exclusions(match):
         parts = re.findall(rf"\b(?:{tags})\b", match[0])
         return " ".join("without " + tag for tag in parts)
-    text = re.sub(rf"\b(?:without|no) (?:{tags})\b(?:\s*(?:,\s*(?:(?:and|or) )?|(?:and|or) )(?:{tags})\b)*",
+    text = re.sub(rf"\b(?:without|no) (?:{tags})\b(?:\s*(?:,\s*(?:(?:and|or|aur) )?|(?:and|or|aur) )(?:{tags})\b)*",
                   exclusions, text)
-    if re.search(rf"\bwithout (?:{tags})\b(?:,?\s+(?:and|or) |,\s*(?!(?:i |under |in |within |no |without |veg|jain|please|that |budget|spicy|mild))\w)", text):
+    if re.search(rf"\bwithout (?:{tags})\b(?:,?\s+(?:and|or|aur) |,\s*(?!(?:i |under |in |within |no |without |veg|jain|please|that |budget|spicy|mild))\w)", text):
         return "unsupported negation"
     text = re.sub(r"(?<=\d),(?=\d{3}\b)", "", text)
     text = re.sub(r"^(?:please )?(?:can|could|would) you (?:please )?", "", text)

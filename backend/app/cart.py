@@ -32,6 +32,7 @@ class Bundle(Command):
 
 class SetQuantity(Command):
     quantity: Quantity
+    max_total: Annotated[int, Field(strict=True, ge=1, le=100000)] | None = None
     expected_version: Version
 
 
@@ -120,12 +121,12 @@ def change(db, uid, action, *, dish_id=None, quantity=None, replacement_id=None,
     if action in ("set", "remove", "replace") and dish_id not in rows:
         raise CartError("ITEM_NOT_FOUND", 404)
     cap = cart.max_total
+    if action in ("set", "add", "bundle") and max_total is not None:
+        cap = min(cap or max_total, max_total)
     if action in ("add", "bundle"):
         additions = {dish_id: quantity} if action == "add" else quantities
         for key, count in additions.items():
             proposed[key] = proposed.get(key, 0) + count
-        if max_total is not None:
-            cap = min(cap or max_total, max_total)
     elif action == "set":
         proposed[dish_id] = quantity
     elif action == "remove":

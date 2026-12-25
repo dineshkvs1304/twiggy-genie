@@ -24,6 +24,9 @@ def plan(text):
         request.minutes = minutes
         request.veg = any(r.veg for r in requests)
         request.jain = any(r.jain for r in requests)
+        request.eggetarian = any(r.eggetarian for r in requests)
+        if request.nonveg and (request.veg or request.jain or request.eggetarian):
+            raise ValueError
     return requests, cap
 
 
@@ -57,7 +60,7 @@ async def propose(spec, cart, search):
     total = sum(d["price"] * r.quantity for d, r in chosen)
     if total > available or len(quantities) != len(chosen):
         return None
-    preferences = {d["dish_id"]: r.model_dump(include={"avoid", "minutes", "veg", "jain"})
+    preferences = {d["dish_id"]: r.model_dump(include={"avoid", "minutes", "veg", "jain", "nonveg", "eggetarian"})
                    for d, r in chosen}
     lines = [f'{r.quantity} × {d["name"]} from {d["restaurant"]} · ₹{r.quantity * d["price"]}'
              for d, r in chosen]
