@@ -37,3 +37,34 @@ jobs:
       - name: Remember picks and enforce limits on corrected orders
         if: ${{ !cancelled() }}
         run: python scripts/check_followups.py
+  planning:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TWIGGY_TEST_ORIGIN: https://twiggy-genie-45iy.onrender.com
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Record public health response times
+        run: |
+          for request in first repeat; do
+            curl --max-time 100 -fsS -o /dev/null -w "$request response %{time_total}s\n" "$TWIGGY_TEST_ORIGIN/health"
+          done
+      - run: python -m pip install -q mcp==1.29.0 httpx==0.28.1
+      - name: Check all MCP tools including stale edits
+        run: python scripts/check_mcp.py
+      - name: Connect with MCP Inspector and TypeScript SDK
+        if: ${{ !cancelled() }}
+        run: |
+          npm ci --prefix tools/mcp-check --ignore-scripts --no-audit --no-fund
+          TWIGGY_BASE_URL="$TWIGGY_TEST_ORIGIN" npm --prefix tools/mcp-check run check
+      - name: Group optimisation and cart edits through chat
+        if: ${{ !cancelled() }}
+        run: python scripts/check_conversation.py
