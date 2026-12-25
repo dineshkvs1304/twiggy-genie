@@ -1,4 +1,4 @@
-"""Exercise all fourteen tools over Streamable HTTP on the Twiggy simulator."""
+"""Exercise all fifteen tools over Streamable HTTP on the Twiggy simulator."""
 import asyncio
 import os
 from contextlib import asynccontextmanager

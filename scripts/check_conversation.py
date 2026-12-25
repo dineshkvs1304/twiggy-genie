@@ -1,12 +1,14 @@
 """Exercise real chat, cart and order endpoints with fresh local profiles."""
 from contextlib import contextmanager
 
+import os
+
 import httpx
 
 
 @contextmanager
 def guest(budget=1000, allergens=None):
-    with httpx.Client(base_url="http://127.0.0.1:8000", timeout=60, trust_env=False) as client:
+    with httpx.Client(base_url=os.getenv("TWIGGY_TEST_ORIGIN", "http://127.0.0.1:8000"), timeout=60, trust_env=False) as client:
         profile = dict(city="Bengaluru", diet="veg", allergens=allergens or [], budget=budget)
         token = client.post("/api/eval/token", json=profile).raise_for_status().json()["token"]
         client.headers["Authorization"] = "Bearer " + token

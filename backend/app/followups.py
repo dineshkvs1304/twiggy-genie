@@ -3,7 +3,12 @@ import re
 from .genie_intent import ALIASES, TAGS
 
 SHORTCUTS = {
-    "which one is fastest": "fastest", "which is the fastest": "fastest",
+    "vegetarian obviously": "vegetarian", "something spicy": "spicy",
+    "something mild": "mild", "a little less spicy": "mild",
+    "what's the total": "cart", "okay show me the final bill": "preview",
+    "how long does it take": "how long will it take", "how soon can i get it": "how long will it take",
+    "what about the price": "what is its price", "add that one": "add it",
+    "i want that one": "add it", "which one is fastest": "fastest", "which is the fastest": "fastest",
     "which one is cheapest": "cheapest", "which is the cheapest": "cheapest",
     "which is the best rated": "best rated", "which one is best": "best rated",
     "show me the final bill": "preview", "show me the bill": "preview",
@@ -47,11 +52,14 @@ def details(text, proposal):
 
 def cart_edit(text, items):
     keep = re.fullmatch(r"(?:keep only|only keep|(?:actually )?(?:remove|forget|drop) everything except) (?:the )?(.+)", text)
+    cheaper = re.fullmatch(r"make (?:the )?(.+?) cheaper(?: and keep the rest)?", text)
     remove = re.fullmatch(r"(?:remove|delete|drop|take out) (?:the )?(.+?)(?: from (?:the |my )?cart)?", text)
     change = re.fullmatch(r"(?:make|set|change) (?:the )?(.+?) (?:to )?(one|two|three|four|[1-9]\d?)", text)
-    if not (keep or remove or change):
+    if not (keep or cheaper or remove or change):
         return None
-    target = (keep or remove or change)[1]
+    target = (keep or cheaper or remove or change)[1]
+    if cheaper and target in {"it", "that"} and len(items) == 1:
+        return "cheaper line", items[0]
     if target in {"it", "that"}:
         return None
     ordinal = re.fullmatch(r"(first|second|third|1|2|3)(?: item| one)?", target)
@@ -63,6 +71,8 @@ def cart_edit(text, items):
         choices = [d for d in items if words <= set(re.findall(r"\w+", d["name"].casefold()))]
     if len(choices) != 1:
         return "ambiguous", None
+    if cheaper:
+        return "cheaper line", choices[0]
     if keep:
         return "keep it", choices[0]
     return ("remove it" if remove else "make it " + change[2]), choices[0]

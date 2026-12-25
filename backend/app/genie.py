@@ -333,6 +333,9 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
                 return clarify(f'{qty} cost ₹{qty * dish["price"]}. You have ₹{limit} left. How many should I add?')
             proposal["request"]["quantity"] = qty
             text = "add it"
+    if not proposal and len(items) == 1 and followups.INFO.fullmatch(text):
+        info = followups.details(text, {"options": items, "request": {"quantity": items[0]["quantity"]}})
+        return answer("cart", info + " Ask for a fresh preview to check out.", cart=cart)
     if text in {"how much can i spend", "what's my budget"}:
         limit = proposal["request"].get("budget") if proposal and proposal["version"] == version else None
         left = min(limit or cart["budget"], cart["budget"]) - cart["total"]
@@ -489,6 +492,24 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
         text, line = targeted
         if not line:
             return clarify("Which cart item do you mean? Use its full name or position.")
+        if text == "cheaper line":
+            prefs = state.get("preferences", {}).get(line["dish_id"], {})
+            base = line["name"].split(" (")[0]
+            request = Search(query=base, quantity=line["quantity"], **prefs)
+            choices = await matches_for(call, request, (line["price"] - 1) * line["quantity"])
+            # A cheaper size or restaurant is fine. Never silently change the dish.
+            options = [d for d in choices if d["name"].split(" (")[0] == base
+                       and d["price"] < line["price"] and d["dish_id"] != line["dish_id"]]
+            if not options:
+                return clarify(f"I couldn’t find a cheaper {base}. Which other dish would you like?")
+            replacement = min(options, key=lambda d: (d["price"], d["eta_minutes"]))
+            await call("replace_cart_item", dish_id=line["dish_id"], replacement_id=replacement["dish_id"],
+                       expected_version=version)
+            state.setdefault("preferences", {})[replacement["dish_id"]] = prefs
+            result = await preview(call, state, seal)
+            saved = (line["price"] - replacement["price"]) * line["quantity"]
+            result["reply"] = f'This saves ₹{saved} with {replacement["name"]}. ' + result["reply"]
+            return result
         if text == "keep it":
             await call("keep_cart_item", dish_id=line["dish_id"], expected_version=version)
             return await preview(call, state, seal)

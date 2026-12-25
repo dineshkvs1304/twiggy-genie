@@ -88,3 +88,23 @@ class FollowupTests(IsolatedAsyncioTestCase):
         self.version += 1
         self.assertEqual((await self.ask("add all"))["status"], "clarify")
         self.assertFalse(any("add" in name for name, _ in self.calls))
+
+    async def test_cheaper_cart_line_preserves_dish_and_allergies(self):
+        row = {**dish("Rava Dosa (Large)", 165, 4.4, 20), "quantity": 2, "line_total": 330}
+        cart = dict(version=1, budget=500, remaining=170, total=330, items=[row])
+        self.state["preferences"] = {row["dish_id"]: {"avoid": ["peanut"]}}
+        async def call(name, **args):
+            if name == "view_cart":
+                return cart
+            if name == "replace_cart_item":
+                self.assertEqual(args["replacement_id"], "Rava Dosa")
+                self.assertEqual(args["dish_id"], row["dish_id"])
+                return {}
+            return await self.tool(name, **args)
+        result = await turn("make the first one cheaper", self.state, call, str, str)
+        self.assertEqual(result["status"], "preview")
+        self.assertIn("₹90", result["reply"])
+        self.assertEqual(self.state["preferences"]["Rava Dosa"], {"avoid": ["peanut"]})
+        result = await turn("how long will it take?", self.state, call, str, str)
+        self.assertIn("20 min", result["reply"])
+        self.assertNotIn("approval", self.state)
