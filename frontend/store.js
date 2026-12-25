@@ -1,6 +1,6 @@
 import { track, stopTracking } from "./tracking.js";
 import { groupControls } from "./groups.js";
-import { localReply, mountVoice, resetVoice, speakReply, voiceBar } from "./voice.js?v=b5617c1497";
+import { localReply, mountVoice, resetVoice, speakReply, voiceBar } from "./voice.js?v=d68542ab95";
 import { menuMatches, dishMatches, swapOptions } from "./discovery.js";
 import { api, stream } from "./api.js";
 const $ = (s) => document.querySelector(s);
@@ -623,7 +623,7 @@ function picks(result) {
  <div class="row"><strong>${result.quantity} × ₹${dish.price}</strong>${button("answer", "Add · ₹" + result.quantity * dish.price, "add option " + (index + 1), "primary")}</div>
  </div>`,
       )
-      .join("") + suggestions([["Compare", "compare them"], ["Something cheaper", "something cheaper"]])
+      .join("") + suggestions([["Compare", "compare them"], ["Why this pick?", "why this one"], ["Something cheaper", "something cheaper"]])
   );
 }
 function responses(result) {

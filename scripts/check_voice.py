@@ -81,6 +81,10 @@ def check(page):
         page.wait_for_function("n=>starts>n", arg=before, timeout=12000)
 
     heard("order something")
+    page.evaluate("dictate('mic band karo')")
+    expect(page.locator("#wake")).to_have_text("Hey Genie")
+    assert len(calls) == 3
+    page.click("#wake")
     heard("Hey Gennie")
     assert len(calls) == 3
     heard("preview")

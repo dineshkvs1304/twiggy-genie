@@ -3,6 +3,11 @@ import re
 
 
 COMMANDS = {
+    "dono compare karo": "compare them", "farak kya hai": "compare them",
+    "sabse jaldi wala": "fastest", "sabse sasta wala": "cheapest",
+    "pehla add karo": "add option 1", "dusra add karo": "add option 2",
+    "kitna hua": "cart", "total kitna hai": "cart", "bill kitna hai": "cart",
+    "aur dikhao": "show alternatives", "bilkul kam teekha": "mild",
     "kuch aur dikhao": "show alternatives", "कुछ और दिखाओ": "show alternatives",
     "dusre options dikhao": "show alternatives", "aur kya hai": "show alternatives",
     "sabse sasta": "cheapest", "सबसे सस्ता": "cheapest",
@@ -33,6 +38,8 @@ WORDS = {
     "मिनट": "minutes", "में": "mein", "बिना": "bina", "मूंगफली": "peanut",
     "मूँगफली": "peanut", "दूध": "milk", "ऑर्डर": "order", "करो": "karo",
     "एक": "ek", "दो": "do", "तीन": "teen", "चार": "chaar",
+    "मिनटों": "minutes", "बजट": "budget", "है": "hai",
+    "सस्ता": "cheap", "जल्दी": "jaldi", "दही": "dairy",
     "moongfali": "peanut", "mungfali": "peanut", "doodh": "milk",
     "shakahari": "veg", "teekhi": "spicy", "teekhe": "spicy",
 }
@@ -44,6 +51,14 @@ def normalize(text):
     if text in COMMANDS:
         return COMMANDS[text]
     text = " ".join(WORDS.get(word, word) for word in text.replace(",", " ").split())
+    text = re.sub(r"under (\d+) hai\b", r"under \1", text)
+    text = re.sub(r"^(?:bhai|yaar|genie) ", "", text)
+    text = re.sub(r"\b(?:mera )?budget (?:hai )?₹?(\d+)(?: rupees)?(?: hai)?\b", r"under \1", text)
+    text = re.sub(r"\b(\d+) (?:rupaye |rupees )?(?:se kam|tak)\b", r"under \1", text)
+    text = re.sub(r"\b(?:sirf|only) (veg|jain|vegetarian)\b", r"\1", text)
+    text = re.sub(r"\b(peanut|milk|soy|egg|dairy|gluten) (?:nahi|mat) (?:dalna|chahiye)\b", r"without \1", text)
+    text = text.replace("jaldi aana chahiye", "jaldi")
+    text = re.sub(r"\b(?:mast sa|khane ka mann hai)\b", " ", text)
     if re.search(r"\b(?:nahi|nahin|mat|nhi|don't|never|not)\b|नहीं|मत ", text):
         return "unsupported negation"
     edit = re.fullmatch(r"(?:isko |quantity )?(ek|do|teen|chaar|char|\d{1,2}) (?:kar do|karo|कर do)", text)

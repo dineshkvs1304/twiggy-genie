@@ -49,6 +49,12 @@ function inspect(headers) {
 }
 
 async function verify() {
+  // Warm only a read endpoint. Never automatically replay a checkout.
+  const health = await fetch(new URL("/health", base), {
+    signal: AbortSignal.timeout(100000), redirect: "error"
+  });
+  assert.equal(health.status, 200);
+  assert.equal((await health.json()).status, "ok");
   const {token} = await api("/api/eval/token", {
     diet: "veg", city: "Bengaluru", allergens:["peanut"], budget:500
   });

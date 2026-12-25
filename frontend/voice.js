@@ -134,6 +134,8 @@ function listen() {
     pause();
     render();
     if (handsFree) {
+      if (/^(?:stop listening|mic off|turn off the mic|mic band karo|माइक बंद करो)[.!।]*$/i.test(text))
+        return resetVoice();
       if (called && !text) {
         followUntil = Date.now() + 15000;
         status("I'm listening. What would you like?");
@@ -143,7 +145,6 @@ function listen() {
         status('Say “Hey Genie, yes” to approve, or “Hey Genie” with your request.');
         return resume();
       }
-      if (/^(?:stop listening|mic off)[.!]*$/i.test(text)) return resetVoice();
     }
     if (!text || text.length > input.maxLength || input.value.trim()) {
       resetVoice();
@@ -215,7 +216,7 @@ export function speakReply(text, approval = false) {
   }
   if (!enabled || !canSpeak || !text) return next();
   try {
-    const prompt = handsFree && approval ? ' To approve, say Hey Genie, yes.' : "";
+    const prompt = handsFree && approval ? " Use the wake word before confirming." : "";
     const line = new SpeechSynthesisUtterance(text.replace(/₹([\d,]+)/g, "$1 rupees") + prompt);
     line.lang = /[\u0900-\u097f]/.test(text) ? "hi-IN" : "en-IN";
     speech = line;

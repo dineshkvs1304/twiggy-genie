@@ -7,6 +7,7 @@ from urllib.parse import urlsplit
 import uvicorn
 from alembic import command
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 from sqlalchemy import inspect, text
 
 from .app.auth_key import signing_key
@@ -58,7 +59,14 @@ def main():
         tables = set(inspect(engine()).get_table_names())
         if args.bootstrap and tables and not {"restaurants", "dishes", "alembic_version"} <= tables:
             raise RuntimeError("Bootstrap requires a dedicated empty database or Twiggy schema")
-        command.upgrade(Config(str(ROOT / "alembic.ini")), "head")
+        config = Config(str(ROOT / "alembic.ini"))
+        # Avoid a separate Alembic connection on routine wakes of a seeded service.
+        current = None
+        if args.bootstrap and "alembic_version" in tables:
+            with engine().connect() as db:
+                current = db.execute(text("SELECT version_num FROM alembic_version")).scalar_one_or_none()
+        if not current or current != ScriptDirectory.from_config(config).get_current_head():
+            command.upgrade(config, "head")
         with engine().connect() as db:
             empty = db.scalar(text("SELECT NOT EXISTS (SELECT 1 FROM restaurants) "
                                    "AND NOT EXISTS (SELECT 1 FROM dishes)"))
