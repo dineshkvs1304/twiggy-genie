@@ -76,7 +76,19 @@ def local_search(text):
     return Search(query=text, **args)
 
 
-async def read_tool(response):
+def collect_usage(chunk, usage):
+    if usage is None:
+        return
+    counts = chunk.get("usage") or (chunk.get("x_groq") or {}).get("usage") or {}
+    if not isinstance(counts, dict):
+        return
+    prompt = counts.get("prompt_tokens")
+    completion = counts.get("completion_tokens")
+    if type(prompt) is int and type(completion) is int and min(prompt, completion) >= 0:
+        usage.update(prompt_tokens=prompt, completion_tokens=completion)
+
+
+async def read_tool(response, usage=None):
     """Assemble one complete tool call. Discard partial or parallel requests."""
     name, arguments, finished = "", "", False
     async for line in response.aiter_lines():
@@ -90,6 +102,7 @@ async def read_tool(response):
         chunk = json.loads(raw)
         if "error" in chunk:
             return None
+        collect_usage(chunk, usage)
         choices = chunk["choices"]
         if not choices:
             continue
@@ -111,7 +124,7 @@ async def read_tool(response):
     return None
 
 
-async def suggest(message, *, stream=False):
+async def suggest(message, *, stream=False, usage=None):
     key = os.getenv("GROQ_API_KEY")
     # Keep credentials and contact details out of external inference.
     if not key or re.search(r"@|https?://|\b(?:token|password|bearer|api key)\b|(?:\d[ -]?){9}", message, re.I):
@@ -131,6 +144,8 @@ async def suggest(message, *, stream=False):
                 messages=[dict(role="system", content=prompt),
                           dict(role="user", content=message)],
                 tools=[dict(type="function", function=tool)], tool_choice="required")
+    if usage is not None:
+        usage["model"] = body["model"]
     try:
         async with asyncio.timeout(12), httpx.AsyncClient(timeout=10, trust_env=False) as client:
             url = "https://api.groq.com/openai/v1/chat/completions"
@@ -138,9 +153,11 @@ async def suggest(message, *, stream=False):
             if stream:
                 body.update(stream=True, parallel_tool_calls=False)
                 async with client.stream("POST", url, headers=headers, json=body) as response:
-                    return await read_tool(response.raise_for_status())
+                    return await read_tool(response.raise_for_status(), usage)
             response = await client.post(url, headers=headers, json=body)
-        calls = response.raise_for_status().json()["choices"][0]["message"]["tool_calls"]
+        payload = response.raise_for_status().json()
+        collect_usage(payload, usage)
+        calls = payload["choices"][0]["message"]["tool_calls"]
         if len(calls) == 1 and calls[0]["function"]["name"] == "find_food":
             return Search.model_validate_json(calls[0]["function"]["arguments"])
     except (TimeoutError, httpx.HTTPError, ValueError, KeyError, IndexError, TypeError, AttributeError):

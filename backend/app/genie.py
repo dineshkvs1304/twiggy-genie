@@ -7,6 +7,8 @@ from .hinglish import normalize
 from .genie_intent import Search, TAGS, WORDS, local_search, spoken_request, suggest
 
 
+CUISINES = {"north indian", "south indian", "biryani", "chinese", "healthy",
+            "seafood", "desserts", "street food"}
 EDIT = re.compile(r"make it (one|two|three|four|\d{1,2})|(do|teen) kar do")
 
 
@@ -412,14 +414,18 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
             return unavailable(state, request, version, available,
                                "I couldn’t match that restaurant to an eligible menu in your city.")
         # Exact catalogue requests should not turn into an unrelated model suggestion.
-        specific = re.fullmatch(r"(?:[a-z]+ )?(?:biryani|desserts?|dosa|idli|pizza|burger|paratha|curry|roll|fried rice)", request.query)
+        specific = request.query in CUISINES or re.fullmatch(
+            r"(?:[a-z]+ )?(?:biryani|desserts?|dosa|idli|pizza|burger|paratha|curry|roll|fried rice)",
+            request.query,
+        )
         if not choices and request.query and available > 0 and not specific:
+            usage = {}
             enabled = bool(os.getenv("GROQ_API_KEY"))
             if enabled and emit:
                 emit("model_start", {"provider": "groq"})
-            parsed = await suggest(message, stream=emit is not None)
+            parsed = await suggest(message, stream=emit is not None, usage=usage)
             if enabled and emit:
-                emit("model_end", {"provider": "groq", "validated": parsed is not None})
+                emit("model_end", {"provider": "groq", "validated": parsed is not None, "usage": usage})
             if parsed and parsed.query.strip() and set(parsed.avoid) <= TAGS:
                 parsed.avoid = sorted(set(parsed.avoid + request.avoid))
                 parsed.veg |= request.veg

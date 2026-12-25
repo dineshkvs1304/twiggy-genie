@@ -6,6 +6,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from check_hosted import events
+from evaluate_genie import model_estimate
 
 
 async def verify():
@@ -53,6 +54,9 @@ async def verify():
             for item in result["options"]:
                 assert item["price"] <= 450 and item["veg_type"] == "veg"
                 assert "peanut" not in item["allergens"]
+            usage = trace["model_end"].get("usage", {})
+            estimate = model_estimate([dict(model_attempts=1, usage=[usage], errors=[])])
+            print("Separate provider probe", estimate)
             print("MODEL VERIFIED: streaming, read-only, eligible catalogue result", result["dish"]["name"])
         finally:
             await client.post("/api/auth/logout")

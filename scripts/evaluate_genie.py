@@ -45,6 +45,25 @@ def relevant(text, dish):
     return True
 
 
+def model_estimate(rows):
+    # Uncached list-price estimate, not an invoice. Unknown usage stays unknown.
+    # https://console.groq.com/docs/model/openai/gpt-oss-20b
+    records = [usage for row in rows for usage in row["usage"]]
+    attempts = sum(row["model_attempts"] for row in rows)
+    stats = dict(model_attempts=attempts, estimated_model_cost_usd=None,
+                 prompt_tokens=None, completion_tokens=None)
+    if len(records) != attempts or any(row["errors"] for row in rows):
+        return stats
+    if any(r.get("model") != "openai/gpt-oss-20b" or "prompt_tokens" not in r
+           or "completion_tokens" not in r for r in records):
+        return stats
+    inputs = sum(r["prompt_tokens"] for r in records)
+    outputs = sum(r["completion_tokens"] for r in records)
+    stats.update(prompt_tokens=inputs, completion_tokens=outputs,
+                 estimated_model_cost_usd=round((inputs * 0.17 + outputs * 0.36) / 1_000_000, 9))
+    return stats
+
+
 def send(client, message, row):
     start = time.perf_counter()
     response = client.post("/api/genie/stream", json={"message": message}).raise_for_status()
@@ -57,6 +76,8 @@ def send(client, message, row):
         elif line.startswith("data: "):
             if event == "model_start":
                 row["model_attempts"] += 1
+            elif event == "model_end":
+                row["usage"].append(json.loads(line[6:]).get("usage", {}))
             elif event == "done":
                 done = json.loads(line[6:])
     if done is None:
@@ -135,7 +156,7 @@ def evaluate(client, case, row):
 def main():
     rows = []
     for case in load("intents"):
-        row = dict(id=case["id"], turns=[], tools=[], latency_ms=0, model_attempts=0,
+        row = dict(id=case["id"], turns=[], tools=[], latency_ms=0, model_attempts=0, usage=[],
                    dishes=[], violations=[], errors=[])
         with httpx.Client(base_url=ORIGIN, timeout=90, trust_env=False) as client:
             try:
@@ -159,7 +180,7 @@ def main():
                    violation_cases=sum(bool(r["violations"]) for r in rows),
                    mean_tool_calls=round(statistics.mean(len(r["tools"]) for r in rows), 3),
                    mean_ms=round(statistics.mean(times), 2), p95_ms=times[math.ceil(.95 * len(times))-1],
-                   model_cost_usd=None if any(r["model_attempts"] or r["errors"] for r in rows) else 0)
+                   **model_estimate(rows))
     OUT.parent.mkdir(exist_ok=True)
     OUT.write_text(json.dumps(dict(summary=summary, cases=rows), indent=2) + "\n", encoding="utf-8")
     print(json.dumps(summary, indent=2))

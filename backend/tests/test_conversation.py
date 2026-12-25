@@ -119,3 +119,27 @@ class ConversationTests(unittest.IsolatedAsyncioTestCase):
         with patch("backend.app.genie.suggest", AsyncMock()) as model:
             self.assertEqual((await self.ask("chicken biryani for two"))["status"], "no_match")
             model.assert_not_awaited()
+
+
+class UsageTests(unittest.TestCase):
+    def test_missing_usage_is_unknown(self):
+        from scripts.evaluate_genie import model_estimate
+        for records in ([], [{}]):
+            row = dict(model_attempts=1, usage=records, errors=[])
+            self.assertIsNone(model_estimate([row])["estimated_model_cost_usd"])
+
+    def test_provider_metadata_is_never_forwarded(self):
+        from backend.app.genie_intent import collect_usage
+        from scripts.evaluate_genie import model_estimate
+        record = {"model": "openai/gpt-oss-20b"}
+        counts = dict(prompt_tokens=100, completion_tokens=50, private_field="unused")
+        for chunk in ({"usage": counts}, {"x_groq": {"usage": counts}}):
+            collect_usage(chunk, record)
+            self.assertNotIn("private_field", record)
+            row = dict(model_attempts=1, usage=[record], errors=[])
+            self.assertEqual(model_estimate([row])["estimated_model_cost_usd"], 0.000035)
+
+    def test_no_model_calls(self):
+        from scripts.evaluate_genie import model_estimate
+        row = dict(model_attempts=0, usage=[], errors=[])
+        self.assertEqual(model_estimate([row])["estimated_model_cost_usd"], 0)
