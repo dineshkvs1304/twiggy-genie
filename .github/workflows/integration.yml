@@ -36,6 +36,7 @@ jobs:
       - name: Prepare isolated catalogue
         run: |
           echo "TWIGGY_JWT_SECRET=$(openssl rand -hex 40)" >> "$GITHUB_ENV"
+      - run: sha256sum -c scripts/catalogue.sha256
       - run: python -m backend.release --prepare
       - run: python -m unittest discover -s backend/tests -t .
       - name: Verify commerce and assistant through HTTP
@@ -46,8 +47,11 @@ jobs:
           curl -fsS --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/health
           python scripts/check_mcp.py
           python scripts/check_adversarial.py
+          rm -f reports/genie.json reports/recovery.json
           python scripts/evaluate_genie.py
           python scripts/check_recovery.py
+          python scripts/check_decisions.py
+          python scripts/check_regressions.py
           mkdir -p "$RUNNER_TEMP/layout"
           LAYOUT_DIR="$RUNNER_TEMP/layout" python scripts/check_layout.py
           python scripts/check_storefront.py
