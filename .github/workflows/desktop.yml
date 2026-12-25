@@ -1,0 +1,43 @@
+name: Desktop and availability
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/desktop.yml
+      - scripts/open-twiggy.ps1
+permissions:
+  contents: read
+jobs:
+  availability:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Measure initial and repeat responses without sending an order
+        run: |
+          for pass in initial repeat; do
+            curl -fsS --max-time 120 -o "$RUNNER_TEMP/status" -w "$pass response %{time_total}s\n" https://twiggy-genie-45iy.onrender.com/health
+            grep -q '"status":"ok"' "$RUNNER_TEMP/status"
+          done
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check isolated workspace and refusal to overwrite
+        shell: powershell
+        run: |
+          $target = Join-Path $env:RUNNER_TEMP 'Twiggy Genie'
+          ./scripts/open-twiggy.ps1 -Destination $target -Revision $env:GITHUB_SHA -NoEditor
+          if ((git -C $target rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'Unexpected checkout' }
+          try {
+            ./scripts/open-twiggy.ps1 -Destination $target -NoEditor
+            throw 'Existing project was not protected'
+          } catch {
+            if ($_.Exception.Message -notlike 'Destination already exists*') { throw }
+          }
+          Write-Output 'WINDOWS CHECKS PASSED'
