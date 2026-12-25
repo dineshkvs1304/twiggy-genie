@@ -12,6 +12,23 @@ env:
   PYTHONUNBUFFERED: "1"
   CHROMIUM_PATH: /usr/bin/google-chrome
 jobs:
+  inference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -q mcp==1.29.0 httpx==0.28.1
+      - name: Confirm model relevance, constraints and cart state in three fresh sessions
+        run: |
+          for pass in 1 2 3; do
+            echo "Session $pass"
+            python scripts/check_live_agent.py
+          done
   conversations:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -23,8 +40,6 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install -q mcp==1.29.0 httpx==0.28.1 playwright==1.56.0
-      - name: Confirm live model output, prices and cart state
-        run: python scripts/check_live_agent.py
       - name: Validate voice shutdown and wake word
         if: ${{ !cancelled() }}
         run: python scripts/check_voice.py
