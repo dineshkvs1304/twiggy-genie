@@ -68,7 +68,10 @@ jobs:
                   try:
                       result = await c.post("/api/genie/chat", json={"message": "recommend for me"})
                       meal = result.raise_for_status().json()
-                      assert meal["source"] == "meal" and meal["options"]
+                      assert meal.get("source") == "meal" and meal["options"], meal.get("status")
+                      for dish in meal["options"]:
+                          assert dish["veg_type"] == "veg" and dish["price"] <= profile["budget"]
+                          assert "peanut" not in dish["allergens"]
                       print(meal["reply"])
                       async with c.stream("POST", "/api/genie/stream",
                                           json={"message": "find a crispy fermented rice crepe from South India"}) as r:

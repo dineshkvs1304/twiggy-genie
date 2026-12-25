@@ -446,8 +446,10 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
         state["meal"] = dict(args=args, preferences=preferences)
         return answer("meal", reply, count=len(args["quantities"]))
     usual = text in {"my usual", "order my usual", "the usual", "mera usual", "wahi mangao"}
-    if usual or text in {"recommend for me", "what should i eat", "what should i eat?",
-                          "suggest something", "mere liye kuch suggest karo"}:
+    # Speech cleanup strips polite suffixes such as "for me". Match only
+    # complete requests so dish names and allergy filters stay in search.
+    if usual or text in {"recommend", "recommend for me", "recommend something",
+                          "what should i eat", "suggest", "suggest something", "suggest karo"}:
         if usual and items:
             return clarify("Your cart already has items. Would you like to review it first?")
         data = await call("get_recommendations")

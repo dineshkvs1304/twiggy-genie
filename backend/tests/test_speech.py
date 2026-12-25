@@ -12,6 +12,22 @@ class SpokenOrders(IsolatedAsyncioTestCase):
         self.tool = AsyncMock(return_value={"status": "CANCELLED"})
         return await turn(message, state, self.tool, str, str)
 
+    async def test_meal_requests_discard_previous_approval(self):
+        pick = {"name": "Dosa", "price": 180, "dish_id": "D0001"}
+        for phrase in ("recommend for me", "Hey Genie, could you recommend something for me?",
+                       "mere liye kuch suggest karo", "I'm hungry", "suggest something"):
+            with self.subTest(phrase=phrase):
+                tool = AsyncMock(side_effect=[
+                    {"items": [], "version": 1},
+                    {"version": 1, "picks": [pick], "meal": "Lunch"},
+                ])
+                state = {"approval": "prior-preview"}
+                reply = await turn(phrase, state, tool, str, str)
+                self.assertEqual(reply["source"], "meal")
+                self.assertEqual(reply["options"], [pick])
+                self.assertEqual((await turn("yes", state, tool, str, str))["status"], "clarify")
+                self.assertEqual(tool.await_args_list, [call("view_cart"), call("get_recommendations")])
+
     def test_names_and_portions(self):
         for text, count in [("hey geine ,, order vada pav", 1),
                             ("can you order me two wada pavs please", 2),
