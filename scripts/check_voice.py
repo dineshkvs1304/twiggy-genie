@@ -42,6 +42,7 @@ def check(page):
     assert page.evaluate("mic.lang") == "hi-IN"
     page.evaluate("dictate('हाँ',false)")
     expect(submit).to_be_disabled()
+    expect(page.locator("#speech-status")).to_contain_text("हाँ")
     mic.click()
     page.evaluate("dictate('हाँ')")
     expect(draft).to_have_value("")

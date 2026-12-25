@@ -134,7 +134,13 @@ function listen() {
   rec.onresult = (e) => {
     if (active !== rec || document.hidden || !input.closest("dialog[open]")) return;
     const parts = Array.from(e.results);
-    if (!parts.length || !parts.every(r => r.isFinal)) return;
+    if (!parts.length) return;
+    if (!parts.every(r => r.isFinal)) {
+      const draft = parts.map(r => r[0].transcript.trim()).join(" ").trim();
+      if (draft && (!handsFree || Date.now() < followUntil || wake.test(draft)))
+        status("Hearing “" + draft.slice(0, 160) + "”");
+      return;
+    }
     let text = parts.map(r => r[0].transcript.trim()).join(" ").trim();
     failures = 0;
     const called = wake.test(text);
@@ -180,7 +186,7 @@ export function mountVoice(pending = false) {
   if (pending) {
     document.querySelector(".chatbar input").disabled = true;
     for (const control of [micButton, hot, read, lang]) control.disabled = true;
-    status("Microphone paused while Genie replies.");
+    status("Thinking… Microphone paused while Genie replies.");
     return;
   }
   status(!supported ? "Voice unavailable. Use a supported browser on HTTPS or localhost." :
@@ -302,12 +308,14 @@ export function speakReply(result) {
       speech = null;
       render();
       clearTimeout(timer);
+      status(handsFree ? "Listening will resume…" : "Ready to listen.");
       next();
     };
     timer = setTimeout(() => {
       if (speech === line) { resetVoice(); status("Audio timed out. Microphone off."); }
     }, 45000);
     render();
+    status("Speaking… Tap Interrupt to make a change.");
     window.speechSynthesis.speak(line);
     allowInterruption(line);
   } catch {

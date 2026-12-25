@@ -12,8 +12,8 @@
     <link rel="stylesheet" href="/voice.css?v=d3c05cc2d5" />
     <link rel="stylesheet" href="/memory.css" />
     <link rel="stylesheet" href="/tracking.css?v=b274cdbad4" />
-    <link rel="stylesheet" href="/table.css?v=f4736c0fd8" />
-    <script type="module" src="/store.js?v=c6cf849a74"></script>
+    <link rel="stylesheet" href="/table.css?v=3bbee39f07" />
+    <script type="module" src="/store.js?v=a5586e6833"></script>
   </head>
   <body>
     <a href="#heading" class="skip-link">Skip to results</a>
@@ -48,8 +48,9 @@
             placeholder="Search dishes or restaurants"
             aria-label="Search dishes or restaurants"
             maxlength="120"
-            id="query"
+            id="query" list="catalogue-tips" autocomplete="off"
         /></label>
+        <datalist id="catalogue-tips"></datalist>
         <div class="shortcuts" role="group" aria-label="Shortcuts">
           <button class="mobile" data-act="browse"><i data-icon="utensils"></i>Browse</button>
           <button class="mobile" data-act="find"><i data-icon="search"></i>Search</button>
@@ -109,7 +110,7 @@
       </section>
       <div id="filters" role="group" aria-label="Filter restaurants"></div>
       <div id="modes"></div>
-      <div id="results" aria-live="polite"><span class="loading">Finding nearby restaurants…</span></div>
+      <div id="results" aria-live="polite"><span class="loading" role="status">Finding nearby restaurants…</span><i class="placeholder"></i><i class="placeholder"></i><i class="placeholder"></i></div>
       <footer>
         Simulated food delivery · Cuisine photos are AI-generated illustrations.
       </footer>

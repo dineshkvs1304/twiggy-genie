@@ -1,8 +1,8 @@
 import { track, stopTracking } from "./tracking.js";
 import { groupControls } from "./groups.js";
-import { localReply, mountVoice, resetVoice, speakReply, voiceBar } from "./voice.js?v=0d8915346f";
+import { localReply, mountVoice, resetVoice, speakReply, voiceBar } from "./voice.js?v=3627bbefbd";
 import { menuMatches, dishMatches, swapOptions } from "./discovery.js";
-import { api, stream } from "./api.js";
+import { api, stream } from "./api.js?v=27db0740db";
 const $ = (s) => document.querySelector(s);
 const esc = (value) =>
   String(value ?? "")
@@ -147,6 +147,32 @@ function setCart(data) {
 async function reloadCart() {
   setCart(await api("cart"));
 }
+const favourites = new Set();
+const recent = [];
+const storageKey = kind => "twiggy-" + kind + "-" + user.id + "-" + user.city;
+function remember(list, name) {
+  if (!name) return;
+  const next = [name, ...list.filter(x => x !== name)].slice(0, 8);
+  list.splice(0, list.length, ...next);
+  sessionStorage.setItem(storageKey("history"), JSON.stringify(next));
+}
+function completeSearch() {
+  const choices = new Set(recent);
+  for (const r of restaurants) {
+    choices.add(r.name);
+    for (const d of r.matching_dishes) choices.add(d.name.split(" (")[0]);
+  }
+  $("#catalogue-tips").replaceChildren(...Array.from(choices, name => new Option(name, name)));
+}
+function allergyPanel(d) {
+  const tags = d.allergens || [];
+  const flagged = tags.filter(tag => user.allergens.includes(tag));
+  const label = flagged.length ? "Profile conflict" : "Allergen information";
+  return '<details class="allergy-card"><summary>' + label + '</summary>' +
+    '<p>Listed here · ' + esc(tags.join(", ") || "None listed") + '</p>' +
+    '<p>Your exclusions · ' + esc(user.allergens.join(", ") || "None saved") + '</p>' +
+    '<small>Cross-contact is unknown. Check with the restaurant for severe allergies.</small></details>';
+}
 async function start() {
   if (!sessionStorage.token) {
     const guest = await api("eval/token", "POST", {
@@ -161,6 +187,10 @@ async function start() {
   $("#city").textContent = user.city;
   $("#identity").textContent = user.email ? "Account" : "Sign in";
   saved = new Set(JSON.parse(localStorage.getItem("saved-" + user.id) || "[]"));
+  recent.length = 0;
+  favourites.clear();
+  for (const id of JSON.parse(localStorage.getItem(storageKey("dishes")) || "[]")) favourites.add(id);
+  recent.push(...JSON.parse(sessionStorage.getItem(storageKey("history")) || "[]"));
   await Promise.all([reloadCart(), search()]);
 }
 function chips() {
@@ -175,6 +205,7 @@ function chips() {
   $("#filters").innerHTML =
     button("personal", icon("sparkles") + "For you") +
     button("groups", icon("utensils") + "Group order") +
+    button("bookmarks", icon("heart") + "My dishes") +
     button(
       "cuisine",
       icon("sliders-horizontal") + esc(preferences.cuisine || "Cuisine"),
@@ -226,6 +257,7 @@ async function search() {
   if (current !== sequence) return;
   pageSize = 12;
   restaurants = res.restaurants;
+  completeSearch();
   renderResults();
 }
 function renderResults() {
@@ -266,6 +298,7 @@ $("#query").onkeydown = async (event) => {
   if (event.key !== "Enter" || event.isComposing || !user) return;
   event.preventDefault();
   clearTimeout(searchTimer);
+  remember(recent, event.target.value.trim());
   event.target.blur();
   await run(search);
   $(".heading").scrollIntoView({block: "start"});
@@ -345,7 +378,9 @@ function showMenu() {
   openView(
     "menu",
     r.name,
-    `<div class="menu-head"><strong>${esc(r.cuisine)} · ★ ${r.rating}</strong><small>${menu.distance_km?.toFixed(1)} km · ₹${cart.remaining} left</small></div>
+    `<div class="restaurant-strip"><img alt="" src="/images/${(photos[r.cuisine] || [8])[0]}.webp">
+    <div><b>${esc(r.cuisine)}</b><small>Menu hours · ${esc(r.open_hours)}</small><small>${menu.dishes.length} dishes match your filters</small></div></div>
+    <div class="menu-head"><strong>${esc(r.cuisine)} · ★ ${r.rating}</strong><small>${menu.distance_km?.toFixed(1)} km · ₹${cart.remaining} left</small></div>
  <div id="menu-controls"><input id="find" type="search" placeholder="Find a dish on this menu" aria-label="Search menu" value="${esc(menuFilter.query)}">
  <div class="row"><select id="by" aria-label="Sort dishes"><option value="eta">Fastest</option><option value="price">Cheapest</option><option value="rating">Top rated</option></select>
  ${button("mild", "Mild", "", menuFilter.mild ? "on" : "outline")}${button("affordable", "Fits budget", "", menuFilter.affordable ? "on" : "outline")}</div></div>
@@ -370,7 +405,8 @@ function drawMenu() {
     (dishes
       .map(
         (d) =>
-          `<div class="row line"><div><b>${esc(d.name)}</b>${tags(d)}<strong>₹${d.price} · ${d.eta_minutes} min</strong></div>${step(d)}</div>`,
+          `<div class="row line"><div><b>${esc(d.name)}</b>${tags(d)}<strong>₹${d.price} · ${d.eta_minutes} min</strong>
+          ${allergyPanel(d)}<button class="save-dish" aria-pressed="${favourites.has(d.dish_id)}" data-act="bookmark" data-id="${esc(d.dish_id)}">${favourites.has(d.dish_id) ? "♥ Saved" : "♡ Save dish"}</button></div>${step(d)}</div>`,
       )
       .join("") ||
       '<p class="empty">No match. Try another search or remove a filter.</p>');
@@ -521,6 +557,12 @@ async function orders() {
     const node = document.createElement("section");
     node.className = "delivery";
     content.append(node);
+    const receipt = document.createElement("button");
+    receipt.className = "save-dish";
+    receipt.dataset.act = "receipt";
+    receipt.dataset.id = order.order_id;
+    receipt.textContent = "Download simulated receipt";
+    content.append(receipt);
     track(node, order, { history: true, poll: live >= 2 });
     if (order.remaining_seconds > 0) live++;
   }
@@ -619,17 +661,17 @@ function picks(result) {
         (dish, index) => `<div class="pick">
  <div class="pick-label">${esc(labels(dish))}</div>
  <small>0${index + 1} · ${esc(dish.restaurant)} · ${dish.eta_minutes} min</small>
- <h3>${esc(dish.name)}</h3>${dish.reason ? "<small>" + esc(dish.reason) + "</small>" : ""}${tags(dish)}
+ <h3>${esc(dish.name)}</h3>${dish.reason ? "<small>" + esc(dish.reason) + "</small>" : ""}${tags(dish)}${allergyPanel(dish)}
  <div class="row"><strong>${result.quantity} × ₹${dish.price}</strong>${button("answer", "Add · ₹" + result.quantity * dish.price, "add option " + (index + 1), "primary")}</div>
  </div>`,
       )
-      .join("") + suggestions([["Compare", "compare them"], ["Why this pick?", "why this one"], ["Something cheaper", "something cheaper"]])
+      .join("") + suggestions([["Compare", "compare them"], ["Why this pick?", "why this one"], ["Something cheaper", "something cheaper"], ["Other dishes", "show alternatives"], ["Allergens", "check allergens"]])
   );
 }
 function responses(result) {
   switch (result.status) {
     case "meal":
-      return suggestions([["Add all", "add all"], ["Skip", "no"]]);
+      return suggestions([["Add all", "add all"], ...(result.group ? [["Lowest price", "cheapest"], ["Fastest", "fastest"], ["Top rated", "best rated"]] : []), ["Skip", "no"]]);
     case "suggestion":
       return picks(result);
     case "preview":
@@ -726,6 +768,7 @@ function chatPanel() {
  ${suggestions([
    ["For my meal", "recommend for me"],
    ["Build a meal", "build a meal under 400"],
+   ["Dinner for two", "plan dinner for two"],
    ["My usual", "my usual"],
    ["Spicy under ₹300", "show me spicy food under 300"],
    ["Dosa", "show me dosa"],
@@ -916,8 +959,50 @@ const commands = {
     const ids = new Set(group.matching_dishes.map((d) => d.dish_id));
     menuFilter = { query: "", sort: "eta", mild: false, affordable: false };
     menu = await api("restaurants/" + id + "/menu");
+    remember(recent, menu.restaurant.name);
+    completeSearch();
     menu.dishes = menu.dishes.filter((d) => ids.has(d.dish_id));
     showMenu();
+  },
+  receipt: async id => {
+    const r = await api("orders/" + id);
+    const rows = ["Twiggy · Simulated order", r.order_id, r.status, r.created_at, "",
+      ...r.items.map(i => i.quantity + " × " + i.name + "  ₹" + i.line_total),
+      "", "Total ₹" + r.total, "No payment collected."];
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([rows.join("\n")], {type:"text/plain;charset=utf-8"}));
+    a.download = "twiggy-" + r.order_id.slice(0, 8) + ".txt";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  },
+  bookmark: id => {
+    if (favourites.has(id)) favourites.delete(id);
+    else favourites.add(id);
+    localStorage.setItem(storageKey("dishes"), JSON.stringify([...favourites]));
+    drawMenu();
+  },
+  bookmarks: () => {
+    const rows = restaurants.flatMap(r => r.matching_dishes
+      .filter(d => favourites.has(d.dish_id))
+      .map(d => '<div class="row line"><div><b>' + esc(d.name) + '</b><small>' +
+        esc(r.name) + ' · ₹' + d.price + ' · ' + d.eta_minutes + ' min</small>' +
+        allergyPanel(d) + '</div>' + button("menu","View menu",r.restaurant_id,"outline") + '</div>'));
+    openView("bookmarks","My dishes", "<small>Available within your current filters</small>" +
+      (rows.join("") || '<p>Tap ♡ Save dish on a menu, or clear filters to see more.</p>') +
+      (recent.length ? '<h3>Recent searches & restaurants</h3><div class="recent">' +
+      recent.map((name, i) => button("recall",esc(name),String(i),"outline")).join("") +
+      button("eraseRecent","Clear history","","plain") + '</div>' : ""));
+  },
+  recall: async index => {
+    $("#query").value = recent[Number(index)];
+    panel.close();
+    await search();
+  },
+  eraseRecent: () => {
+    recent.length = 0;
+    sessionStorage.removeItem(storageKey("history"));
+    completeSearch();
+    commands.bookmarks();
   },
   save: (id) => {
     if (saved.has(id)) saved.delete(id);
@@ -1006,7 +1091,11 @@ window.addEventListener("hashchange", () => {
 captureInvite();
 run(async () => {
   try {
-    await start();
+    const waiting = setTimeout(() => {
+      const message = $(".loading");
+      if (message) message.textContent = "Waking up Twiggy. This first visit can take a moment…";
+    }, 4000);
+    try { await start(); } finally { clearTimeout(waiting); }
   } catch (error) {
     $("#results").innerHTML = `<div class="empty">We couldn’t connect to Twiggy.${button("reload", "Reload storefront")}</div>`;
     throw error;

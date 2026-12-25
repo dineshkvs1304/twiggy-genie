@@ -2,7 +2,7 @@
 import os
 import re
 
-from . import meals
+from . import meals, planner, followups
 from .speech import conversational
 from .hinglish import normalize
 from .genie_intent import Search, TAGS, WORDS, local_search, spoken_request, suggest
@@ -131,6 +131,10 @@ async def alternatives(call, state, retry, cart):
         return answer("no_match", f'No eligible alternatives for {original.quantity} within ₹{available}. '
                       f'Your cart is unchanged. {hint}, or search for another dish?')
     words = set(original.query.casefold().split())
+    old = {d["dish_id"] for d in retry.get("options", [])}
+    choices = [d for d in choices if d["dish_id"] not in old]
+    if not choices:
+        return clarify("No other eligible dishes. What should I look for?")
     choices.sort(key=lambda d: (-len(words.intersection(d["name"].casefold().split())),
                                 d["price"], d["eta_minutes"]))
     result = offer(state, broader, choices, cart["version"], "alternative")
@@ -253,6 +257,7 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
     if text in {"no", "nahi", "stop", "cancel", "नहीं"}:
         return answer("stopped", "Checkout stopped. Your cart is unchanged.")
     text = normalize(spoken_request(text))
+    text = followups.SHORTCUTS.get(text, text)
     if text == "unsupported number":
         return clarify("What whole number of portions and rupee limit should I use?")
     if re.search(r"\bvegan\b", text):
@@ -298,6 +303,36 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
 
     cart = await call("view_cart")
     items, version = cart["items"], cart["version"]
+    if proposal:
+        info = followups.details(text, proposal)
+        if info:
+            if proposal["version"] != version:
+                return clarify("Your cart changed. What should I look for now?")
+            state["proposal"] = proposal
+            return answer("suggestion", info, dish=proposal["options"][proposal.get("selected", 0)],
+                          quantity=proposal["request"]["quantity"], options=proposal["options"], source="local")
+        choose = re.fullmatch(r"(?:tell me about|show me|what about|select) (?:the )?(first|second|third|1|2|3)(?: one| option)?", text)
+        if choose:
+            i = followups.ORDINAL[choose[1]]
+            if i >= len(proposal["options"]) or proposal["version"] != version:
+                return clarify("That option is unavailable. What should I search for?")
+            proposal["selected"] = i
+            state["proposal"] = proposal
+            return answer("suggestion", followups.details("what is its rating", proposal),
+                          dish=proposal["options"][i], quantity=proposal["request"]["quantity"],
+                          options=proposal["options"], source="local")
+        more = re.fullmatch(r"(?:give me|add|i'll take) (one|two|three|four|[1-9]\d?)(?: of (?:those|these|them))?(?: if they fit my budget)?", text)
+        if more:
+            qty = WORDS.get(more[1]) or int(more[1])
+            dish = proposal["options"][proposal.get("selected", 0)]
+            limit = min(cart["budget"], proposal["request"].get("budget") or cart["budget"]) - cart["total"]
+            if proposal["version"] != version:
+                return clarify("Your cart changed. What should I search for?")
+            if qty * dish["price"] > limit:
+                state["proposal"] = proposal
+                return clarify(f'{qty} cost ₹{qty * dish["price"]}. You have ₹{limit} left. How many should I add?')
+            proposal["request"]["quantity"] = qty
+            text = "add it"
     if text in {"how much can i spend", "what's my budget"}:
         limit = proposal["request"].get("budget") if proposal and proposal["version"] == version else None
         left = min(limit or cart["budget"], cart["budget"]) - cart["total"]
@@ -321,12 +356,22 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
         reply = (f'{query.quantity} × {selected["name"]} costs ₹{cost}, leaving ₹{left}. '
                  f'Estimated delivery is {selected["eta_minutes"]} min. '
                  f'Spice level is {selected["spice_level"]}/5.')
+        if selected.get("rating") is not None:
+            reply += f' Rated {selected["rating"]}/5.'
+        others = proposal["options"]
+        if len(others) > 1:
+            cheapest = min(d["price"] for d in others)
+            quickest = min(d["eta_minutes"] for d in others)
+            premium = (selected["price"] - cheapest) * query.quantity
+            extra = selected["eta_minutes"] - quickest
+            reply += " Lowest cost among these picks." if not premium else f" ₹{premium} above the cheapest pick."
+            reply += " Fastest of these options." if not extra else f" {extra} min slower than the fastest."
         if query.avoid:
             reply += " Excluded by catalogue tags: " + ", ".join(query.avoid) + "."
         return answer("suggestion", reply, dish=selected, quantity=query.quantity,
                       options=proposal["options"], source="local")
     if text in {"show alternatives", "other options", "show other dishes", "kuch aur", "aur options", "aur"}:
-        return await alternatives(call, state, retry, cart)
+        return await alternatives(call, state, retry or proposal, cart)
     if proposal or retry:
         refined = await refine_search(call, state, proposal or retry, text, cart)
         if refined:
@@ -350,10 +395,40 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
     elif state.get("preferences"):
         present = {item["dish_id"] for item in items}
         state["preferences"] = {k: v for k, v in state["preferences"].items() if k in present}
+    if re.search(r"\b(?:we are|we're|there are|my friends|of us)\b", text) and re.search(
+        r"\b(?:allergy|allergic|vegetarians|one has|one is|friends|nonveg)\b", text
+    ):
+        return clarify("Can everyone share the same restrictions? Try “plan a veg dinner for four under 1200 without peanuts within 40 minutes”.")
+    if meal and meal.get("group") and text in {"cheapest", "fastest", "best rated", "make it cheaper"}:
+        group = meal["group"]
+        spec = ("cheapest" if "cheap" in text else "fastest" if text == "fastest" else "best",
+                group["size"], Search.model_validate(group["request"]))
+        if meal["args"]["expected_version"] != version:
+            return clarify("The cart changed. Please request a new plan.")
+    else:
+        try:
+            spec = planner.parse_group(text)
+        except ValueError:
+            return clarify("How many people, what shared restrictions and what total budget should I use?")
+    if spec:
+        mode, size, request = spec
+        limit = min(cart["budget"], request.budget or cart["budget"]) - cart["total"]
+        options = await matches_for(call, request, limit)
+        plan, floor = planner.optimise(options, mode, size, limit)
+        if not plan:
+            reason = f"{size} portions start at ₹{floor}." if floor else "No eligible mains found."
+            return answer("no_match", f"{reason} You have ₹{limit} left. Would you prefer fewer portions?")
+        state["meal"], reply = planner.describe(plan, size, mode, limit, request, version)
+        return answer("meal", reply, count=size, group=True)
     if text in {"add both", "add all", "add the meal"}:
         if not meal or meal["args"]["expected_version"] != version:
             return clarify("That meal is no longer active. What should I find?")
-        await call("add_bundle", **meal["args"])
+        if len(meal["args"]["quantities"]) == 1:
+            dish_id, quantity = next(iter(meal["args"]["quantities"].items()))
+            await call("add_to_cart", dish_id=dish_id, quantity=quantity, expected_version=version,
+                       max_total=meal["args"]["max_total"])
+        else:
+            await call("add_bundle", **meal["args"])
         state.setdefault("preferences", {}).update(meal["preferences"])
         return await preview(call, state, seal)
     try:
@@ -409,6 +484,12 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
         await call("update_cart", dish_id=item["dish_id"], quantity=count,
                    expected_version=version, max_total=cap)
         return await preview(call, state, seal)
+    targeted = followups.cart_edit(text, items)
+    if targeted:
+        text, line = targeted
+        if not line:
+            return clarify("Which cart item do you mean? Use its full name or position.")
+        pending = None
     edit = EDIT.fullmatch(text)
     swap = re.fullmatch(r"(?:swap|replace) (?:the )?(.+?) (?:for|with) (?:something )?less spicy", text)
     target = swap[1] if swap else "it"
@@ -422,6 +503,8 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
             swap = text.startswith(("replace ", "swap "))
     if edit or swap or text == "remove it":
         matches = [i for i in items if target == "it" or target in i["name"].casefold()]
+        if targeted:
+            matches = [line]
         if len(matches) != 1:
             if len(matches) > 1:
                 state["edit"] = dict(command=text, version=version)
@@ -434,6 +517,8 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
             quantity = WORDS.get(amount) or int(amount)
             if not quantity:
                 return clarify("Would you like to remove this item?")
+            if "line_total" in item and item["price"] * quantity > cart["remaining"] + item["line_total"]:
+                return clarify("That quantity would go over budget. How many should I use?")
             await call("update_cart", **args, quantity=quantity)
         elif swap:
             prefs = state.get("preferences", {}).get(item["dish_id"], {})

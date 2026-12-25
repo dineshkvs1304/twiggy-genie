@@ -2,12 +2,24 @@ export async function request(path, method = "GET", body) {
   const headers = { "Content-Type": "application/json" };
   if (sessionStorage.token)
     headers.Authorization = "Bearer " + sessionStorage.token;
-  const response = await fetch("/api/" + path, {
+  const options = {
     method,
     headers,
     body: JSON.stringify(body),
     cache: "no-store",
-  });
+  };
+  // A connection can close during a free-host wake. Never replay writes.
+  let response;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const retry = method === "GET" && attempt < 2;
+    try {
+      response = await fetch("/api/" + path, options);
+      if (!retry || ![502, 503, 504].includes(response.status)) break;
+    } catch (error) {
+      if (!retry) throw error;
+    }
+    await new Promise(resolve => setTimeout(resolve, 500 * 2 ** attempt));
+  }
   if (response.status === 401 && sessionStorage.token) {
     sessionStorage.removeItem("token");
     throw new Error("Session expired. Reload this page.");

@@ -239,3 +239,24 @@ footer { margin-bottom: calc(100px + var(--dock)); }
 }
 .skip-link:focus { transform: none; }
 #heading { scroll-margin-top: 100px; }
+
+.restaurant-strip {
+  display:flex; align-items:center; gap:15px; padding:12px;
+  background:#fff5eb; border-radius:20px; margin-bottom:12px;
+}
+.restaurant-strip img { width:88px; height:76px; object-fit:cover; border-radius:14px }
+.restaurant-strip small { display:block; margin-top:5px; color:#655345 }
+.allergy-card { margin:8px 0; font-size:13px; color:#56463a; overflow-wrap:anywhere }
+.allergy-card summary { cursor:pointer; font-weight:700; color:#774628 }
+.allergy-card[open] { background:#fff7e9; padding:10px; border-radius:12px }
+.allergy-card p { margin:6px 0 }
+.save-dish { color:#98380e; padding:6px 0; background:transparent; font-size:13px; font-weight:700 }
+.save-dish[aria-pressed=true] { color:#a9263a }
+.recent { display:flex; flex-wrap:wrap; gap:8px }
+.recent button { max-width:100%; white-space:normal; overflow-wrap:anywhere }
+.placeholder { display:block; height:185px; background:linear-gradient(105deg,#f6f2ec 30%,#fffaf6 45%,#f6f2ec 60%); background-size:230% 100%; border-radius:22px }
+@media (prefers-reduced-motion:no-preference) {
+  .placeholder { animation:menu-loading 1.6s linear infinite }
+}
+@keyframes menu-loading { to {background-position:-180% 0} }
+@media (prefers-reduced-motion:reduce) { #listening i {animation:none} }

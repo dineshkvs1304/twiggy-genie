@@ -69,6 +69,23 @@ def check():
         client.post("/api/cart/items", json={"dish_id": "D0009"}).raise_for_status()
         ask("add all", "clarify")
         assert client.get("/api/cart").json()["item_count"] == 1
+    with guest(budget=1200) as (ask, client):
+        ask("plan a veg dinner for four under 1200 without peanuts within 40 minutes", "meal")
+        ask("cheapest", "meal")
+        assert not client.get("/api/cart").json()["items"]
+        cart = ask("add all", "preview")["cart"]
+        assert cart["item_count"] == 4 and cart["total"] <= 1200
+        assert all("peanut" not in d["allergens"] and d["eta_minutes"] <= 40 for d in cart["items"])
+    with guest() as (ask, client):
+        ask("show me dosa under 600 without peanuts", "suggestion")
+        ask("which one is fastest?", "suggestion")
+        ask("what about its rating?", "suggestion")
+        ask("does it contain peanuts?", "suggestion")
+        ask("add it", "preview")
+        ask("add fruit custard", "preview")
+        ask("make the custard two", "preview")
+        cart = ask("remove the dosa", "preview")["cart"]
+        assert cart["item_count"] == 2 and len(cart["items"]) == 1
     print("CONVERSATION CHECKS PASSED")
 
 
