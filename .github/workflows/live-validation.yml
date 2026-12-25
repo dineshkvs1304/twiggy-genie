@@ -11,7 +11,7 @@ concurrency: hosted-twiggy
 jobs:
   ordering:
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 30
     env:
       TWIGGY_TEST_ORIGIN: https://twiggy-genie-45iy.onrender.com
       CHROMIUM_PATH: /usr/bin/google-chrome
@@ -27,30 +27,33 @@ jobs:
         with:
           node-version: "24"
       - run: python -m pip install -q mcp==1.29.0 httpx==0.28.1 playwright==1.56.0
-      - name: Measure first and repeat health responses
+      - name: Verify published backend and frontend
+        id: release
+        run: python scripts/verify_release.py
+      - name: Measure repeat health responses
         run: |
-          for pass in first repeat; do
+          for pass in warm repeat; do
             curl --fail --show-error --silent --max-time 100 -o /dev/null \
               -w "$pass response %{time_total}s\n" "$TWIGGY_TEST_ORIGIN/health"
           done
       - name: Streamable HTTP, isolation and live events
         run: python scripts/check_hosted.py "$TWIGGY_TEST_ORIGIN"
       - name: MCP Inspector CLI and TypeScript SDK
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.release.outcome == 'success' }}
         run: |
           npm ci --prefix tools/mcp-check --ignore-scripts --no-audit --no-fund
           TWIGGY_BASE_URL="$TWIGGY_TEST_ORIGIN" npm --prefix tools/mcp-check run check
       - name: Simultaneous confirmations
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.release.outcome == 'success' }}
         run: python scripts/check_concurrency.py
       - name: Budgeted edits and cancelled approval
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.release.outcome == 'success' }}
         run: python scripts/check_followups.py
       - name: Check compound requests and catalogue-grounded inference
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.release.outcome == 'success' }}
         run: python scripts/check_live_agent.py
       - name: Meal suggestions and optional model
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.release.outcome == 'success' }}
         run: |
           PYTHONPATH=scripts python - <<'PY'
           import asyncio, os
@@ -85,17 +88,17 @@ jobs:
           asyncio.run(verify())
           PY
       - name: Host and guest ordering
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.release.outcome == 'success' }}
         run: python scripts/check_groups.py
       - name: Voice controls with simulated recognition
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.release.outcome == 'success' }}
         run: python scripts/check_voice.py
       - name: Opt-in preference memory
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.release.outcome == 'success' }}
         run: python scripts/check_memory.py
       - name: Tracking through reconnection and cancellation
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.release.outcome == 'success' }}
         run: python scripts/check_tracking.py
       - name: Six recovery conversations
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.release.outcome == 'success' }}
         run: python scripts/check_recovery.py
