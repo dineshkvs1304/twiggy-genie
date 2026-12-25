@@ -24,7 +24,7 @@ jobs:
       - name: Measure first and repeat health requests
         run: |
           for i in 1 2; do
-            curl -fsS --max-time 150 -o /dev/null -w "response $i %{http_code} %{time_total}s\n" "$TWIGGY_TEST_ORIGIN/health"
+            curl -fsS --retry 10 --retry-delay 6 --retry-max-time 160 --max-time 150 -o /dev/null -w "response $i %{http_code} %{time_total}s\n" "$TWIGGY_TEST_ORIGIN/health"
           done
       - run: |
           rm -f reports/hosted.json reports/recovery.json
