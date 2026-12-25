@@ -1,0 +1,15 @@
+name: Repository safety
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  history:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check tracked files and history without printing matches
+        run: python scripts/check_publish.py

@@ -32,7 +32,24 @@ def check():
                          + ", ".join(sorted(dangerous)[:10]))
     if git("status", "--porcelain", "--untracked-files=no").strip():
         raise SystemExit("Commit reviewed changes first. Working tree differs from HEAD.")
-    print("PUBLISH FILE CHECK PASSED. This checks paths only, not embedded credentials.")
+    if git("rev-parse", "--is-shallow-repository").strip() == "true":
+        raise SystemExit("Full history required for credential checks.")
+    # Return commit IDs only, never matching lines or secret values.
+    patterns = {
+        "Groq": "gsk_[[:alnum:]_-]{30,}",
+        "Neon": "npg_[[:alnum:]_-]{10,}",
+        "GitHub": "(gh[pousr]_|github_pat_)[[:alnum:]_]{30,}",
+        "private key": "-----BEGIN ([A-Z]+ )?PRIVATE KEY-----",
+        "hosted database URL": "postgres(ql)?://[^[:space:]]+:[^[:space:]]+@[^[:space:]]+[.]neon[.]tech",
+    }
+    failures = []
+    for kind, pattern in patterns.items():
+        commits = git("log", "--all", "--format=%h", "-G", pattern, "--").splitlines()
+        if commits:
+            failures.append(f"{kind} in {len(commits)} changes, most recent {commits[0]}")
+    if failures:
+        raise SystemExit("Review credential patterns privately. " + ", ".join(failures))
+    print("Publish checks passed for required files, sensitive paths and known credential patterns.")
 
 
 if __name__ == "__main__":
