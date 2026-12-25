@@ -38,7 +38,7 @@ def discovery(profile):
 def low_budget(profile):
     with session(profile) as (client, ask):
         ask("order dosa under 1", "no_match")
-        ask("yes", "clarify")
+        ask("yes", "no_match")
         assert not client.get("/api/cart").raise_for_status().json()["items"]
 
 

@@ -18,7 +18,7 @@ class ProviderFailureTests(IsolatedAsyncioTestCase):
             self.assertEqual(tool, "search_restaurants")
             if params["query"]:
                 return {"restaurants": []}
-            dish = dict(name="Masala Dosa", allergens=[], veg_type="veg", price=180)
+            dish = dict(dish_id="sample", eta_minutes=20, name="Masala Dosa", allergens=[], veg_type="veg", price=180)
             return {"restaurants": [{"matching_dishes": [dish]}]}
 
         for mode in ("timeout", "429", "503", "invalid"):
@@ -44,4 +44,6 @@ class ProviderFailureTests(IsolatedAsyncioTestCase):
                     self.assertEqual(len(requests), 1)
                     self.assertEqual(result["status"], "no_match")
                     self.assertNotIn("approval", state)
-                    self.assertEqual((await turn("yes", state, call, str, str))["status"], "clarify")
+                    alternative = await turn("yes", state, call, str, str)
+                    self.assertEqual(alternative["source"], "alternative")
+                    self.assertNotIn("approval", state)

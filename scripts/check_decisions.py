@@ -1,6 +1,7 @@
 """Cross-check recorded decisions against the frozen catalogue. Never edit the task score."""
 import json
 import math
+import os
 import re
 from collections import Counter
 
@@ -97,6 +98,20 @@ def main():
         assert classify(case, dict(row, violations=["unsafe"]), followups) == "failure"
     counts = Counter(decisions)
     print("AUDIT", dict(counts), "Original metrics", report["summary"])
+    if path := os.getenv("GITHUB_STEP_SUMMARY"):
+        with open(path, "a", encoding="utf-8") as summary:
+            metrics = report["summary"]
+            print("## Supplied tasks", file=summary)
+            print(f"{metrics['passed']}/40 passed. {metrics['violation_cases']} cases with violations.",
+                  file=summary)
+            print(f"Mean {metrics['mean_tool_calls']} tools per task. "
+                  f"Mean {metrics['mean_ms']} ms. P95 {metrics['p95_ms']} ms.", file=summary)
+            print("\n## Decision audit\n\nDecision | Cases\n---|---:", file=summary)
+            for label, count in counts.items():
+                print(label, "|", count, file=summary)
+            print("\nFollow-ups are scored separately from the original requests.\n", file=summary)
+            for number, outcome in followups.items():
+                print(f"- Task {number} — {outcome}", file=summary)
     assert len(decisions) == 40 and not counts["failure"]
 
 
