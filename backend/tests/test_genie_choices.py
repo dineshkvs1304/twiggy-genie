@@ -112,3 +112,57 @@ class ChoiceTests(IsolatedAsyncioTestCase):
         await self.ask()
         await self.ask("२५ मिनट में")
         self.assertEqual(self.calls[-1][1]["max_eta"], 25)
+
+    async def test_preserve_selection_through_side_questions(self):
+        await self.ask()
+        pick = await self.ask("cheapest")
+        await self.ask("show me my cart")
+        await self.ask("thanks")
+        self.assertIn("₹450", (await self.ask("what's my budget?"))["reply"])
+        self.assertEqual((await self.ask("remind me"))["dish"], pick["dish"])
+        await self.ask("add it")
+        self.assertEqual(self.calls[-2][1]["dish_id"], pick["dish"]["dish_id"])
+        self.assertEqual(self.calls[-2][1]["max_total"], 450)
+
+    async def test_no_confirmation_after_side_question(self):
+        await self.ask("order dosa")
+        await self.ask("what's my budget?")
+        self.assertEqual((await self.ask("yes"))["status"], "clarify")
+
+    async def test_forget_picks(self):
+        await self.ask()
+        await self.ask("start over")
+        self.assertEqual((await self.ask("add it"))["status"], "clarify")
+
+    async def test_correction_before_mutation(self):
+        result = await self.ask("Order two dosas, actually make it three.")
+        self.assertEqual(result["status"], "preview")
+        self.assertEqual([a["quantity"] for n, a in self.calls if n == "add_to_cart"], [3])
+
+    async def test_correction_keeps_limits(self):
+        await self.ask("order two dosas under 450 without peanuts, sorry make that three")
+        args = self.calls[-2][1]
+        self.assertEqual(args["quantity"], 3)
+        self.assertEqual(args["max_total"], 450)
+        self.assertNotEqual(args["dish_id"], "D0000")
+
+    async def test_ambiguous_edits(self):
+        for text in ("order two dosas and idli, actually make it three",
+                     "order two dosas, actually make it 1.5",
+                     "order two dosas, actually make it three, wait make it four"):
+            self.assertEqual((await self.ask(text))["status"], "clarify")
+        self.assertEqual(self.calls, [])
+
+    async def test_cravings_are_read_only(self):
+        async def menu(name, **args):
+            if name == "view_cart":
+                return await self.call(name, **args)
+            self.assertEqual(name, "search_restaurants")
+            dishes = [dict(name=label, allergens=tags, price=120, rating=4.5, veg_type="veg")
+                      for label, tags in [("Veg Thali", []), ("Paneer Biryani", ["peanut"]),
+                                          ("Rasmalai", []), ("Masala Dosa", [])]]
+            return {"restaurants": [{"matching_dishes": dishes}]}
+        for craving, dish in [("filling", "Veg Thali"), ("sweet", "Rasmalai")]:
+            result = await turn(f"I'm hungry, get me something {craving} without peanuts",
+                                self.state, menu, str, str)
+            self.assertEqual([d["name"] for d in result["options"]], [dish])

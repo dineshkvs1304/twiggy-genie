@@ -25,7 +25,14 @@ function status(text) {
   const node = document.querySelector("#speech-status");
   if (node) node.textContent = text;
 }
+let interruptMic;
+function endInterrupts() {
+  const rec = interruptMic;
+  interruptMic = null;
+  try { rec?.abort(); } catch {}
+}
 function stopAudio() {
+  endInterrupts();
   if (speech) {
     speech = null;
     window.speechSynthesis.cancel();
@@ -46,7 +53,8 @@ function render() {
   const single = !!active && !handsFree;
   listen.querySelector("span").textContent = single ? "Stop" : "Speak";
   listen.classList.toggle("recording", single);
-  listen.disabled = !supported || handsFree;
+  listen.disabled = !supported || (handsFree && !speech);
+  if (speech && supported) listen.querySelector("span").textContent = "Interrupt";
   hot.disabled = !supported || single;
   document.querySelector("#language").disabled = !supported || single || handsFree;
   document.querySelector(".chatbar input").readOnly = single;
@@ -189,7 +197,11 @@ export function mountVoice(pending = false) {
     enabled = canSpeak;
     listen();
   };
-  micButton.onclick = () => active ? resetVoice() : listen();
+  micButton.onclick = () => {
+    if (speech) followUntil = Date.now() + 15000;
+    if (active) resetVoice();
+    else listen();
+  };
   document.querySelector(".chatbar input").oninput = () => {
     if (handsFree) resetVoice();
   };
@@ -208,7 +220,71 @@ export function localReply(result) {
   if (result.status === "cart") return "कार्ट का कुल ₹" + result.cart.total + "।";
   return result.reply;
 }
-export function speakReply(text, approval = false) {
+// During playback only listen for the wake phrase. Never submit an echo or
+// approval from this recognizer. Normal dictation resumes on a fresh mic.
+function allowInterruption(line) {
+  if (!handsFree || !supported || speech !== line) return;
+  status('Say “Hey Genie” to interrupt, or tap Interrupt.');
+  try {
+    const rec = new Recognition();
+    interruptMic = rec;
+    rec.lang = locale;
+    rec.continuous = true;
+    rec.interimResults = false;
+    rec.onresult = event => {
+      if (rec !== interruptMic || speech !== line || document.hidden) return;
+      const result = event.results[event.results.length - 1];
+      const words = result?.[0]?.transcript.trim() || "";
+      if (!result?.isFinal || !wake.test(words)) return;
+      const command = words.replace(wake, "").replace(/^[\s,!.?।]+|[\s,!.?।]+$/gu, "");
+      if (/^(stop listening|mic off|mic band karo)$/i.test(command)) return resetVoice();
+      // Only unambiguous final quantity edits can be sent in the same breath.
+      const edit = /^(?:actually[, ]+)?make (?:it|that) (?:one|two|three|four|[1-9]\d?)$/i;
+      const input = document.querySelector("dialog[open] .chatbar input");
+      if (!input || input.value.trim()) return resetVoice();
+      pause();
+      render();
+      followUntil = Date.now() + 15000;
+      if (edit.test(command)) {
+        input.value = command;
+        input.form.requestSubmit();
+      } else {
+        status("I’m listening. Say your change now.");
+        resume(200);
+      }
+    };
+    rec.onerror = rec.onend = () => {
+      if (interruptMic !== rec) return;
+      interruptMic = null;
+      status("Tap Interrupt to speak while Genie is talking.");
+    };
+    rec.start();
+  } catch {
+    endInterrupts();
+    status("Tap Interrupt to speak while Genie is talking.");
+  }
+}
+
+function spokenText(result) {
+  if (locale === "hi-IN") return localReply(result);
+  if (result.status === "preview") {
+    const cart = result.cart;
+    const items = cart.items.map(i => i.quantity + " " + i.name).join(", ");
+    return "I’ve got " + items + " for ₹" + cart.total + ". Delivery should take about " +
+      cart.eta_minutes + " minutes. Shall I place this simulated order?";
+  }
+  if (result.status === "suggestion" && result.dish && result.reply.includes("Reply “add it”")) {
+    const n = result.quantity || 1;
+    return "How about " + n + " " + result.dish.name + " for ₹" + (n * result.dish.price) +
+      "? Say add it, or tell me what to change.";
+  }
+  if (result.status === "placed") return "Your simulated order is in. The total is ₹" + result.order.total + ".";
+  return result.reply.replaceAll(" × ", " times ").replaceAll(" · ", ". ");
+}
+
+export function speakReply(result) {
+  const text = spokenText(result);
+  const approval = ["preview", "confirm_again"].includes(result.status);
   if (document.hidden) return;
   function next() {
     followUntil = handsFree ? Date.now() + 15000 : 0;
@@ -222,14 +298,18 @@ export function speakReply(text, approval = false) {
     speech = line;
     line.onend = line.onerror = () => {
       if (speech !== line) return;
+      endInterrupts();
       speech = null;
+      render();
       clearTimeout(timer);
       next();
     };
     timer = setTimeout(() => {
       if (speech === line) { resetVoice(); status("Audio timed out. Microphone off."); }
     }, 45000);
+    render();
     window.speechSynthesis.speak(line);
+    allowInterruption(line);
   } catch {
     resetVoice();
     status("Audio unavailable. Microphone off.");

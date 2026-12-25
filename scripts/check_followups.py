@@ -17,6 +17,17 @@ def check(client):
         return result
 
     try:
+        picks = ask("I'm hungry, get me something filling under ₹400 without peanuts", "suggestion")
+        assert all(d["price"] <= 400 and "peanut" not in d["allergens"] for d in picks["options"])
+        chosen = ask("cheapest", "suggestion")["dish"]
+        ask("show my cart", "cart")
+        ask("thanks", "clarify")
+        assert "₹400" in ask("what's my budget?", "cart")["reply"]
+        assert ask("what did I pick?", "suggestion")["dish"] == chosen
+        ask("start over", "stopped")
+        limited = ask("order two dosas under 500, actually make it three", "no_match")
+        assert "3 portions" in limited["reply"]
+        ask("add it", "clarify")
         for tag in ("peanuts", "gluten"):
             ask(f"Hey Geine ,, order vada pav without {tag}", "no_match")
         assert not client.get("/api/cart").raise_for_status().json()["items"]

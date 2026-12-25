@@ -12,8 +12,8 @@ class Recognition {
 window.SpeechRecognition=Recognition;
 window.SpeechSynthesisUtterance=class {constructor(text){this.text=text;}};
 Object.defineProperty(window,'speechSynthesis',{value:{
-  speak(line){window.spoken.push(line.text);line.onend();},
-  cancel(){}
+  speak(line){window.spoken.push(line.text);window.line=line;if(!window.hold)line.onend();},
+  cancel(){window.interrupted=true;}
 }});
 window.dictate=(text,final=true)=>{
  const result=[{transcript:text}]; result.isFinal=final;
@@ -97,14 +97,22 @@ def check(page):
     expect(page.locator(".bubble").last).to_contain_text("Simulated order placed")
     heard("Hey Geine ,, cancle the order")
     expect(page.locator(".bubble").last).to_contain_text("has been cancelled")
+    page.evaluate("window.hold=true")
     heard("Hey Geine ,, order vada pav")
     expect(page.locator(".decision")).to_be_visible()
     expect(page.locator("#summary")).to_contain_text("Vada Pav")
+    assert "Shall I place" in page.evaluate("spoken.at(-1)")
+    page.evaluate("dictate('yes');dictate('ambient noise');dictate('Hey Genie',false)")
+    assert len(calls) == 7
+    page.evaluate("window.hold=false")
+    heard("Hey Genie, make it two")
+    expect(page.locator("#summary")).to_contain_text("2 × Vada Pav")
+    assert page.evaluate("window.interrupted")
     heard("cancel the order")
     expect(page.locator(".bubble").last).to_contain_text("Checkout stopped")
     page.click("#wake")
     page.evaluate("dictate('Hey Genie, order fruit custard')")
-    assert len(calls) == 8
+    assert len(calls) == 9
     assert page.evaluate("document.body.scrollWidth<=innerWidth")
 
 

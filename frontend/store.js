@@ -1,6 +1,6 @@
 import { track, stopTracking } from "./tracking.js";
 import { groupControls } from "./groups.js";
-import { localReply, mountVoice, resetVoice, speakReply, voiceBar } from "./voice.js?v=ed78b4c6f3";
+import { localReply, mountVoice, resetVoice, speakReply, voiceBar } from "./voice.js?v=0d8915346f";
 import { menuMatches, dishMatches, swapOptions } from "./discovery.js";
 import { api, stream } from "./api.js";
 const $ = (s) => document.querySelector(s);
@@ -809,7 +809,7 @@ async function send(text) {
     entry.version = cart.version;
     entry.result = result;
     chatPanel();
-    speakReply(spoken, ["preview", "confirm_again"].includes(result.status));
+    speakReply(result);
     const last = content.querySelectorAll(".bubble")[messages.length - 1];
     if (last)
       content.scrollTop = Math.max(0, last.offsetTop - content.offsetTop - 48);

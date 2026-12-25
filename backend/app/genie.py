@@ -10,6 +10,13 @@ from .genie_intent import Search, TAGS, WORDS, local_search, spoken_request, sug
 
 CUISINES = {"north indian", "south indian", "biryani", "chinese", "healthy",
             "seafood", "desserts", "street food"}
+# The dataset has dish names but no portion weights or nutrition information.
+CRAVINGS = {
+    "filling": ("thali", "biryani", "bhature", "paratha", "khichdi", "bowl"),
+    "sweet": ("brownie", "jamun", "custard", "rasmalai", "chikki"),
+    "crunchy": ("puri", "chikki", "chaat"),
+    "comfort": ("khichdi", "dal makhani", "lemon rice", "idli"),
+}
 EDIT = re.compile(r"make it (one|two|three|four|\d{1,2})|(do|teen) kar do")
 
 
@@ -56,14 +63,19 @@ async def matches_for(call, request, available, ceiling=5):
     price = available // request.quantity
     if price < 1 or ceiling < 0 or not set(request.avoid) <= TAGS:
         return []
-    results = await call("search_restaurants", query=request.query, limit=20,
+    craving = CRAVINGS.get(request.query)
+    query = "" if craving else request.query
+    results = await call("search_restaurants", query=query, limit=20,
                          max_price=price, max_eta=request.minutes,
                          min_spice=3 if request.spicy else 0, max_spice=ceiling,
                          veg=True if request.veg or request.jain else False if request.nonveg else None)
     choices = [dict(dish, restaurant=restaurant.get("name", ""), cuisine=restaurant.get("cuisine", ""))
             for restaurant in results["restaurants"]
             for dish in restaurant["matching_dishes"]
-            if matches_query(request.query, restaurant, dish) and compatible(dish, request)]
+            if matches_query(query, restaurant, dish) and compatible(dish, request)]
+    if craving:
+        choices = [dish for dish in choices if any(word in dish["name"].casefold() for word in craving)]
+        choices.sort(key=lambda dish: (-dish["rating"], dish["price"]))
     if request.quick:
         choices.sort(key=lambda dish: (dish["eta_minutes"], dish["price"]))
     return choices
@@ -228,6 +240,10 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
         return answer("placed", f'Simulated order placed for ₹{receipt["total"]}.', order=receipt)
     # Only the literal replies above can authorize a purchase.
     text = conversational(text)
+    if text == "ambiguous correction":
+        return clarify("Which dish and final quantity should I use?")
+    if text in {"start over", "forget my picks", "clear suggestions"}:
+        return answer("stopped", "I’ve cleared the suggestions. Your cart is unchanged.")
     if not text or text in {"hey", "hi", "hello", "genie"}:
         return clarify("Hi! What would you like to eat?")
     if text == "cancel my order" and approval:
@@ -243,6 +259,16 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
         return clarify("I can filter by your saved diet, veg or Jain. Which specific dish should I search for?")
     if text == "unsupported negation":
         return clarify("I paused that request. Which dish or change do you want?")
+    # Carry only the pending catalogue selection across side questions.
+    # Checkout consent is always consumed at the start of a turn.
+    if text in {"track", "track order", "track my order", "cart", "show cart", "view cart",
+                "thanks", "thank you", "how much can i spend", "what's my budget"}:
+        if proposal:
+            state["proposal"] = proposal
+        if meal:
+            state["meal"] = meal
+        if text in {"thanks", "thank you"}:
+            return answer("clarify", "You’re welcome! What else would you like?")
     if text in {"track", "track order", "track my order", "cancel my order", "cancel order"}:
         if not state.get("order"):
             return clarify("I have no order in this chat. Which order do you mean?")
@@ -272,6 +298,18 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
 
     cart = await call("view_cart")
     items, version = cart["items"], cart["version"]
+    if text in {"how much can i spend", "what's my budget"}:
+        limit = proposal["request"].get("budget") if proposal and proposal["version"] == version else None
+        left = min(limit or cart["budget"], cart["budget"]) - cart["total"]
+        return answer("cart", f"You have ₹{max(left, 0)} left within your current limit.", cart=cart)
+    if text in {"remind me", "what were my options", "show those again", "what did i pick"}:
+        if not proposal or proposal["version"] != version:
+            return clarify("I don’t have current picks. What should I look for?")
+        state["proposal"] = proposal
+        selected = proposal["options"][proposal.get("selected", 0)]
+        count = proposal["request"]["quantity"]
+        return answer("suggestion", f'Your current pick is {count} × {selected["name"]} for ₹{count * selected["price"]}.',
+                      dish=selected, options=proposal["options"], quantity=count, source="local")
     if proposal and text in {"why", "why this", "why this one", "explain this choice"}:
         if proposal["version"] != version:
             return clarify("Your cart changed. What should I look for now?")
@@ -473,7 +511,7 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
             return unavailable(state, request, version, available,
                                "I couldn’t match that restaurant to an eligible menu in your city.")
         # Exact catalogue requests should not turn into an unrelated model suggestion.
-        specific = request.query in CUISINES or re.fullmatch(
+        specific = request.query in CRAVINGS or request.query in CUISINES or re.fullmatch(
             r"(?:[a-z]+ )?(?:vada pav|biryani|desserts?|dosa|idli|pizza|burger|paratha|curry|roll|fried rice)",
             request.query,
         )
@@ -515,6 +553,10 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
                                    f'No open restaurant has an eligible “{request.query}” '
                                    f'for {request.quantity} within ₹{available}. Your cart is unchanged.')
             return unavailable(state, request, version, max(0, available))
+        if request.query in CRAVINGS:
+            result = offer(state, request, choices, version, source)
+            result["reply"] = "I’d suggest " + result["reply"]
+            return result
         if read_only:
             return offer(state, request, choices, version, source)
         dish = choices[0]

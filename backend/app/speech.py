@@ -35,4 +35,50 @@ def conversational(text):
         return "add it"
     text = re.sub(r"^(?:order me|let me get|i'll have|i'll take|can i order|i'd like to order|i would like to order) ", "order ", text)
     text = re.sub(r"\b(?:v|w)ada[ -]?pa(?:v|w|o)s?\b|(?:वड़ा|वडा) पाव", "vada pav", text)
+    text = DISH.sub(lambda m: ALIASES[m[0]], text)
+    if re.fullmatch(r"(?:i'm |i am )?(?:really |very |so )?(?:hungry|starving)", text):
+        return "recommend for me"
+    text = re.sub(r"^(?:i'm |i am )?(?:really |very |so )?(?:hungry|starving)[, ]+", "", text)
+    text = re.sub(r"^(?:i'm craving|i am craving|i feel like|i'm in the mood for) ", "show me ", text)
+    text = re.sub(r"^(?:actually|wait|sorry)[, ]+(?=make (?:it|that) )", "", text)
+    return correct_quantity(text)
+
+
+# Match whole dish names so a transcription fix cannot rewrite a restriction.
+DISH_NAMES = {
+    "dosa": ("dosa", "dosai", "dosha", "dosey", "दोसा", "डोसा"),
+    "idli": ("idly", "idlis", "इडली"),
+    "sambar": ("sambhar", "sambaar", "सांभर"),
+    "biryani": ("biriyani", "briyani", "बिरियानी"),
+    "chole bhature": ("chhole bhature", "chole bhatura", "choley bhature", "छोले भटूरे"),
+    "pav bhaji": ("pao bhaji", "paw bhaji", "pav bhaji", "पाव भाजी"),
+    "pani puri": ("gol gappe", "golgappa", "golgappe", "puchka", "phuchka", "पानी पूरी"),
+    "rasmalai": ("ras malai", "रसमलाई"),
+    "khichdi": ("khichadi", "khichri", "खिचड़ी"),
+    "paratha": ("parantha", "पराठा"),
+    "aloo": ("alu", "आलू"),
+    "medu vada": ("medhu vada", "medu vadai", "मेदु वड़ा"),
+}
+ALIASES = {alias: name for name, aliases in DISH_NAMES.items() for alias in aliases}
+DISH = re.compile(r"(?<!\w)(?:" + "|".join(map(re.escape, ALIASES)) + r")(?!\w)")
+COUNT = r"(?:one|two|three|four|[1-9]\d?)"
+CORRECTION = re.compile(
+    rf"((?:order|show me|add|get me|i want) )(?:{COUNT} |a )?(.+?)[, ]+"
+    rf"(?:actually|sorry|wait|i mean)[, ]+(?:make (?:it|that) )?({COUNT})"
+    r"(?: (under ₹?\d+))?"
+)
+
+
+def correct_quantity(text):
+    """Resolve a single correction before any commerce tool sees the request."""
+    match = CORRECTION.fullmatch(text)
+    if match:
+        action, dish, count, limit = match.groups()
+        if re.search(r"\b(and|or|actually|sorry|wait|instead|make it|i mean)\b|^\d", dish):
+            return "ambiguous correction"
+        return f"{action}{count} {dish}" + (f" {limit}" if limit else "")
+    if re.search(r" (?:actually|sorry|i mean|wait|make it|make that)\b", text) and re.match(
+        r"^(order|show me|add|get me|i want) ", text
+    ):
+        return "ambiguous correction"
     return text

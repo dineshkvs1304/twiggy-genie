@@ -68,3 +68,11 @@ class SpokenOrders(IsolatedAsyncioTestCase):
         for text in ("where's my food?", "when will my order arrive?", "mera order kab aayega"):
             await self.ask(text, order="mine")
             self.tool.assert_awaited_once_with("track_order", order_id="mine")
+
+    def test_regional_dishes(self):
+        for phrase, expected in [("masala dosai", "masala dosa"), ("idly sambhar", "idli sambar"),
+                                 ("phuchka", "pani puri"), ("gol gappe", "pani puri"),
+                                 ("छोले भटूरे", "chole bhature"), ("आलू पराठा", "aloo paratha"),
+                                 ("paneer biriyani", "paneer biryani"), ("ras malai", "rasmalai")]:
+            with self.subTest(phrase=phrase):
+                self.assertEqual(conversational("order " + phrase), "order " + expected)
