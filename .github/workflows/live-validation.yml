@@ -43,6 +43,12 @@ jobs:
       - name: Simultaneous confirmations
         if: ${{ !cancelled() }}
         run: python scripts/check_concurrency.py
+      - name: Budgeted edits and cancelled approval
+        if: ${{ !cancelled() }}
+        run: python scripts/check_followups.py
+      - name: Check compound requests and catalogue-grounded inference
+        if: ${{ !cancelled() }}
+        run: python scripts/check_live_agent.py
       - name: Meal suggestions and optional model
         if: ${{ !cancelled() }}
         run: |
