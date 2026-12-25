@@ -489,6 +489,9 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
         text, line = targeted
         if not line:
             return clarify("Which cart item do you mean? Use its full name or position.")
+        if text == "keep it":
+            await call("keep_cart_item", dish_id=line["dish_id"], expected_version=version)
+            return await preview(call, state, seal)
         pending = None
     edit = EDIT.fullmatch(text)
     swap = re.fullmatch(r"(?:swap|replace) (?:the )?(.+?) (?:for|with) (?:something )?less spicy", text)

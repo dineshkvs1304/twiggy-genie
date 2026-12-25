@@ -46,11 +46,12 @@ def details(text, proposal):
 
 
 def cart_edit(text, items):
+    keep = re.fullmatch(r"(?:keep only|only keep|(?:actually )?(?:remove|forget|drop) everything except) (?:the )?(.+)", text)
     remove = re.fullmatch(r"(?:remove|delete|drop|take out) (?:the )?(.+?)(?: from (?:the |my )?cart)?", text)
     change = re.fullmatch(r"(?:make|set|change) (?:the )?(.+?) (?:to )?(one|two|three|four|[1-9]\d?)", text)
-    if not (remove or change):
+    if not (keep or remove or change):
         return None
-    target = (remove or change)[1]
+    target = (keep or remove or change)[1]
     if target in {"it", "that"}:
         return None
     ordinal = re.fullmatch(r"(first|second|third|1|2|3)(?: item| one)?", target)
@@ -62,4 +63,6 @@ def cart_edit(text, items):
         choices = [d for d in items if words <= set(re.findall(r"\w+", d["name"].casefold()))]
     if len(choices) != 1:
         return "ambiguous", None
+    if keep:
+        return "keep it", choices[0]
     return ("remove it" if remove else "make it " + change[2]), choices[0]

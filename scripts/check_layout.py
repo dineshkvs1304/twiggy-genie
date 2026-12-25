@@ -6,7 +6,7 @@ from playwright.sync_api import expect, sync_playwright
 
 
 def exercise(page):
-    page.route("**/api/restaurants?*", lambda route: route.fulfill(status=503, json={}), times=1)
+    page.route("**/api/restaurants?*", lambda route: route.fulfill(status=503, json={}), times=3)
     page.goto("http://127.0.0.1:8000/")
     page.get_by_role("button", name="Reload storefront").click()
     expect(page.locator(".card").first).to_be_visible()
@@ -25,11 +25,15 @@ def exercise(page):
     page.wait_for_function("document.querySelector('#categories').scrollLeft > 5")
     page.click('[data-act="find"]')
     expect(page.locator("#query")).to_be_focused()
-    page.route("**/api/restaurants?*", lambda route: route.fulfill(status=503, json={}), times=1)
+    page.route("**/api/restaurants?*", lambda route: route.fulfill(status=503, json={}), times=3)
     page.fill("#query", "dosa")
     page.get_by_role("button", name="Try again").click()
     expect(page.locator(".card").first).to_be_visible()
     expect(page.locator("#heading")).to_have_text("Search results")
+    # A single transient failure should recover without pressing Retry.
+    page.route("**/api/restaurants?*", lambda route: route.fulfill(status=503, json={}), times=1)
+    with page.expect_response(lambda r: "query=idli" in r.url and r.status == 200):
+        page.fill("#query", "idli")
     page.click('[data-act="assistant"]')
     expect(page.locator("#panel")).to_have_attribute("data-view", "genie")
     page.click('[data-act="close"]')

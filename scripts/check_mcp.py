@@ -71,6 +71,10 @@ async def run():
         swapped = await call(a, "replace_cart_item", dish_id="D0009", replacement_id="D0001",
                              expected_version=edited["version"])
         check(swapped["total"] == 686, "Wrong replacement total")
+        extra = await call(a, "add_to_cart", dish_id="D0009")
+        await call(a, "keep_cart_item", "STALE_CART", dish_id="D0001", expected_version=swapped["version"])
+        swapped = await call(a, "keep_cart_item", dish_id="D0001", expected_version=extra["version"])
+        check(len(swapped["items"]) == 1 and swapped["item_count"] == 2, "Keep lost the selected quantity")
         preview = await call(a, "preview_order")
         await call(a, "remove_from_cart", dish_id="D0001", expected_version=swapped["version"])
         await call(a, "add_to_cart", dish_id="D0009")

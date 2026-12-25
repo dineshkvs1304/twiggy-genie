@@ -39,7 +39,7 @@ class Swap(Replace):
     dish_id: DishId
 
 
-class Remove(Command):
+class LineTarget(Command):
     dish_id: DishId
     expected_version: Version
 
@@ -102,7 +102,8 @@ TOOLS = {
     "track_order": (OrderRequest, orders.Progress, "Read simulated order progress."),
     "cancel_order": (CancelRequest, orders.Progress, "Cancel an owned order before dispatch."),
     "update_cart": (Edit, Basket, "Set an item's absolute quantity using the current cart version."),
-    "remove_from_cart": (Remove, Basket, "Remove one line using the current cart version."),
+    "keep_cart_item": (LineTarget, Basket, "Keep only the specified cart line and its quantity. Requires current cart version."),
+    "remove_from_cart": (LineTarget, Basket, "Remove one line using the current cart version."),
     "replace_cart_item": (Swap, Basket, "Replace a line atomically and preserve quantity."),
     "reorder": (OrderRequest, Basket, "Restore a previous order into an empty cart. Requires fresh checkout."),
 }
@@ -131,7 +132,7 @@ def dispatch(db, uid, name, body):
             raise CartError("RESTAURANT_NOT_FOUND", 404)
         return result
     actions = {"add_bundle": "bundle", "add_to_cart": "add", "update_cart": "set",
-               "remove_from_cart": "remove", "replace_cart_item": "replace"}
+               "keep_cart_item": "keep", "remove_from_cart": "remove", "replace_cart_item": "replace"}
     if name in actions:
         return change(db, uid, actions[name], **body.model_dump())
     if name == "view_cart":

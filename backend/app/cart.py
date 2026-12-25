@@ -118,7 +118,7 @@ def change(db, uid, action, *, dish_id=None, quantity=None, replacement_id=None,
     if max_total is not None and (type(max_total) is not int or max_total <= 0):
         raise CartError("INVALID_BUDGET", 422)
     proposed = {k: v.quantity for k, v in rows.items()}
-    if action in ("set", "remove", "replace") and dish_id not in rows:
+    if action in ("set", "remove", "replace", "keep") and dish_id not in rows:
         raise CartError("ITEM_NOT_FOUND", 404)
     cap = cart.max_total
     if action in ("set", "add", "bundle") and max_total is not None:
@@ -131,6 +131,8 @@ def change(db, uid, action, *, dish_id=None, quantity=None, replacement_id=None,
         proposed[dish_id] = quantity
     elif action == "remove":
         del proposed[dish_id]
+    elif action == "keep":
+        proposed = {dish_id: proposed[dish_id]}
     elif action == "clear":
         proposed.clear()
     elif action == "replace":

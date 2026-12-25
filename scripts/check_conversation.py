@@ -77,7 +77,7 @@ def check():
         assert cart["item_count"] == 4 and cart["total"] <= 1200
         assert all("peanut" not in d["allergens"] and d["eta_minutes"] <= 40 for d in cart["items"])
     with guest() as (ask, client):
-        ask("show me dosa under 600 without peanuts", "suggestion")
+        ask("show me dosa under 900 without peanuts", "suggestion")
         ask("which one is fastest?", "suggestion")
         ask("what about its rating?", "suggestion")
         ask("does it contain peanuts?", "suggestion")
@@ -86,6 +86,9 @@ def check():
         ask("make the custard two", "preview")
         cart = ask("remove the dosa", "preview")["cart"]
         assert cart["item_count"] == 2 and len(cart["items"]) == 1
+        ask("add dosa", "preview")
+        cart = ask("actually forget everything except the custard", "preview")["cart"]
+        assert cart["item_count"] == 2 and "Custard" in cart["items"][0]["name"]
     print("CONVERSATION CHECKS PASSED")
 
 
