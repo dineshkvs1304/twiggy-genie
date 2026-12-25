@@ -5,7 +5,7 @@ from fastapi.responses import StreamingResponse
 from starlette.concurrency import run_in_threadpool
 from . import groups, orders, mcp_server, genie_api, genie_stream, recommendations
 from typing import Annotated
-from fastapi import Query, Response
+from fastapi import Query, Request, Response
 from .discovery import Filters, discover
 from functools import lru_cache
 from secrets import token_urlsafe
@@ -20,7 +20,7 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .limits import CachePolicy, password_check
+from .limits import CachePolicy, check_guest_limit, password_check
 from .auth_key import signing_key
 from .cart import Add, Basket, CartError, Replace, SetQuantity, change, view_cart
 from .checkout import AdditionalApproval, Place, Preview, Receipt, place_order, preview_order
@@ -30,7 +30,7 @@ from .models import Address, Cart, CartItem, Restaurant, User
 from .profiles import Credentials, Profile, Signup
 from .sessions import issue, resolve
 
-app = FastAPI(title="Twiggy Genie", version="0.11.0", lifespan=mcp_server.lifespan)
+app = FastAPI(title="Twiggy Genie", version="0.12.0", lifespan=mcp_server.lifespan)
 app.add_middleware(CachePolicy)
 app.router.routes.append(mcp_server.route)
 hasher = PasswordHasher()
@@ -58,7 +58,9 @@ def authenticated(credentials=Depends(bearer), db=Depends(database), key=Depends
 
 
 @app.get("/health")
-def health(db=Depends(database)):
+def health(response: Response, db=Depends(database)):
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Twiggy-Version"] = app.version
     db.execute(text("SELECT 1 FROM login_sessions LIMIT 1"))
     return {"status": "ok"}
 
@@ -81,7 +83,8 @@ def register(db, profile, key, email=None, password_hash=None):
 
 
 @app.post("/api/eval/token")
-def eval_token(body: Profile, db=Depends(database), key=Depends(signing_key)):
+def eval_token(body: Profile, request: Request, db=Depends(database), key=Depends(signing_key)):
+    check_guest_limit(request)
     return register(db, body, key)
 
 

@@ -1,3 +1,23 @@
+// Only probe readiness before creating a guest. A lost POST response is
+// ambiguous, so mutations must never be sent a second time automatically.
+export async function waitForService() {
+  for (const delay of [0, 750, 1500, 3000, 6000, 10000]) {
+    if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    try {
+      const response = await fetch("/health", { cache: "no-store", signal: controller.signal });
+      if (response.ok && (await response.json()).status === "ok") return;
+      if (![502, 503, 504].includes(response.status)) break;
+    } catch (error) {
+      if (error.name !== "AbortError" && !(error instanceof TypeError)) throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  throw new Error("The storefront is taking longer than usual. Please reload in a moment.");
+}
+
 export async function request(path, method = "GET", body) {
   const headers = { "Content-Type": "application/json" };
   if (sessionStorage.token)

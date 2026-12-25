@@ -121,7 +121,12 @@ def unsupported(page):
     page.add_init_script("window.SpeechRecognition=window.webkitSpeechRecognition=undefined")
     open_chat(page)
     expect(page.locator("#listen")).to_be_disabled()
-    expect(page.locator(".chatbar input")).to_be_editable()
+    expect(page.locator("#speech-status")).to_contain_text("keyboard dictation")
+    field = page.locator(".chatbar input")
+    expect(field).to_be_editable()
+    field.fill("show me dosa")
+    field.press("Enter")
+    expect(page.locator(".bubble").last).to_contain_text("Dosa")
 
 
 if __name__ == "__main__":

@@ -130,6 +130,7 @@ function listen() {
     if (e.error === "no-speech") return idle();
     resetVoice();
     status(errors[e.error] || "Speech stopped. Please try again.");
+    input.focus();
   };
   rec.onresult = (e) => {
     if (active !== rec || document.hidden || !input.closest("dialog[open]")) return;
@@ -189,7 +190,7 @@ export function mountVoice(pending = false) {
     status("Thinking… Microphone paused while Genie replies.");
     return;
   }
-  status(!supported ? "Voice unavailable. Use a supported browser on HTTPS or localhost." :
+  status(!supported ? "Type below or use keyboard dictation, then tap Send. On Windows, press Win + H." :
     "Speech auto-sends. Your browser may process audio online.");
   read.onclick = () => {
     enabled = !enabled;

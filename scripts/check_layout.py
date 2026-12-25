@@ -5,6 +5,16 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 
+def check_wake(page):
+    requests = []
+    page.on("request", lambda r: requests.append(r.url) if r.url.endswith("/api/eval/token") else None)
+    page.route("**/health", lambda route: route.fulfill(status=502), times=2)
+    page.goto("http://127.0.0.1:8000/")
+    expect(page.locator(".card").first).to_be_visible(timeout=15000)
+    assert len(requests) == 1
+    page.close()
+
+
 def exercise(page):
     page.route("**/api/restaurants?*", lambda route: route.fulfill(status=503, json={}), times=3)
     page.goto("http://127.0.0.1:8000/")
@@ -46,6 +56,7 @@ if __name__ == "__main__":
     with sync_playwright() as driver:
         browser = driver.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
         try:
+            check_wake(browser.new_page())
             exercise(browser.new_page(reduced_motion="reduce"))
         finally:
             browser.close()

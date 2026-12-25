@@ -9,8 +9,9 @@ from fastapi import HTTPException
 
 
 class Window:
-    def __init__(self, capacity, seconds=60, clock=monotonic):
+    def __init__(self, capacity, seconds=60, clock=monotonic, *, per_account=10):
         self.capacity = capacity
+        self.per_account = per_account
         self.seconds = seconds
         self.clock = clock
         self.events = deque()
@@ -25,10 +26,23 @@ class Window:
                 return ceil(self.events[0][0] + self.seconds - now)
             if account:
                 attempts = [t for t, key in self.events if key == account]
-                if len(attempts) >= 10:
+                if len(attempts) >= self.per_account:
                     return ceil(attempts[0] + self.seconds - now)
             self.events.append((now, account))
             return 0
+
+
+# Guest sessions and the public evaluation client share this endpoint. Leave
+# room for a full evaluation from one address, with a hard process-wide cap.
+guest_requests = Window(240, per_account=200)
+
+
+def check_guest_limit(request):
+    peer = request.client.host if request.client else "unknown"
+    delay = guest_requests.retry_after(peer)
+    if delay:
+        raise HTTPException(429, f"Too many guest sessions. Try again in {delay} seconds.",
+                            headers={"Retry-After": str(delay)})
 
 
 password_slots = BoundedSemaphore(2)
@@ -67,7 +81,7 @@ class CachePolicy:
                 if scope["path"] in {"/", "/index.html"}:
                     headers.append((b"content-security-policy",
                                     b"default-src 'self'; object-src 'none'; base-uri 'none'; "
-                                    b"form-action 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'"))
+                                    b"frame-ancestors 'none'; form-action 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'"))
                 if private:
                     headers[:] = [(k, v) for k, v in headers if k.lower() != b"cache-control"]
                     headers.append((b"cache-control", b"no-store"))

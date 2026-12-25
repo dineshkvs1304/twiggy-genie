@@ -1,8 +1,8 @@
 import { track, stopTracking } from "./tracking.js";
 import { groupControls } from "./groups.js";
-import { localReply, mountVoice, resetVoice, speakReply, voiceBar } from "./voice.js?v=3627bbefbd";
+import { localReply, mountVoice, resetVoice, speakReply, voiceBar } from "./voice.js?v=421fb25321";
 import { menuMatches, dishMatches, swapOptions } from "./discovery.js";
-import { api, stream } from "./api.js?v=27db0740db";
+import { api, stream, waitForService } from "./api.js?v=ffe4e11b12";
 const $ = (s) => document.querySelector(s);
 const esc = (value) =>
   String(value ?? "")
@@ -175,6 +175,7 @@ function allergyPanel(d) {
 }
 async function start() {
   if (!sessionStorage.token) {
+    await waitForService();
     const guest = await api("eval/token", "POST", {
       city: "Bengaluru",
       diet: "nonveg",
@@ -1097,7 +1098,7 @@ run(async () => {
     }, 4000);
     try { await start(); } finally { clearTimeout(waiting); }
   } catch (error) {
-    $("#results").innerHTML = `<div class="empty">We couldn’t connect to Twiggy.${button("reload", "Reload storefront")}</div>`;
+    $("#results").innerHTML = `<div class="empty">${esc(error.message || "We couldn’t connect to Twiggy.")}${button("reload", "Reload storefront")}</div>`;
     throw error;
   }
 }).finally(() => {

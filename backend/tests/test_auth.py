@@ -1,5 +1,8 @@
 import unittest
 from uuid import uuid4
+from unittest.mock import patch
+
+from backend.app.limits import Window
 
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
@@ -34,6 +37,22 @@ class AuthTests(unittest.TestCase):
 
     def headers(self, token):
         return {"Authorization": f"Bearer {token}"}
+
+    def test_guest_limit_before_registration(self):
+        now = 0
+        limit = Window(4, clock=lambda: now, per_account=1)
+        with patch("backend.app.limits.guest_requests", limit):
+            headers = self.headers(self.token())
+            with patch("backend.app.main.register") as register:
+                result = self.client.post("/api/eval/token", json=PROFILE,
+                                          headers={"X-Forwarded-For": "192.0.2.1"})
+                self.assertEqual(result.status_code, 429)
+                self.assertEqual(result.headers["Retry-After"], "60")
+                self.assertEqual(result.headers["Cache-Control"], "no-store")
+                register.assert_not_called()
+            self.assertEqual(self.client.get("/api/cart", headers=headers).status_code, 200)
+            now = 60
+            self.token()
 
     def test_fresh_accounts(self):
         a, b = self.token(), self.token()
