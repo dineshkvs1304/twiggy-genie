@@ -34,3 +34,6 @@ jobs:
       - name: Simulated speech and unsupported browser fallback
         if: ${{ !cancelled() }}
         run: python scripts/check_voice.py
+      - name: Remember picks and enforce limits on corrected orders
+        if: ${{ !cancelled() }}
+        run: python scripts/check_followups.py
