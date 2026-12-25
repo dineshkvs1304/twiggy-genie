@@ -34,6 +34,19 @@ jobs:
       - name: Run the original 40 tasks
         if: ${{ !cancelled() }}
         run: python scripts/evaluate_genie.py
+      - name: Report evaluation measurements
+        run: |
+          python - <<'PYTHON'
+          import json, os
+          from pathlib import Path
+
+          summary = json.loads(Path("reports/hosted.json").read_text())["summary"]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as report:
+              print("## Original tasks", file=report)
+              for name, value in summary.items():
+                  print(f"- {name} = {value if value is not None else 'unknown'}", file=report)
+              print("The separate live provider check is excluded. Costs use uncached list prices.", file=report)
+          PYTHON
       - name: Verify recovery without counting it as original success
         if: ${{ !cancelled() }}
         run: python scripts/check_recovery.py
