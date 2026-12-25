@@ -1,6 +1,6 @@
 import { track, stopTracking } from "./tracking.js";
 import { groupControls } from "./groups.js";
-import { localReply, mountVoice, resetVoice, speakReply, voiceBar } from "./voice.js?v=d68542ab95";
+import { localReply, mountVoice, resetVoice, speakReply, voiceBar } from "./voice.js?v=ed78b4c6f3";
 import { menuMatches, dishMatches, swapOptions } from "./discovery.js";
 import { api, stream } from "./api.js";
 const $ = (s) => document.querySelector(s);

@@ -95,9 +95,16 @@ def check(page):
     assert len(calls) == 4
     heard("Hey Genie, yes.")
     expect(page.locator(".bubble").last).to_contain_text("Simulated order placed")
+    heard("Hey Geine ,, cancle the order")
+    expect(page.locator(".bubble").last).to_contain_text("has been cancelled")
+    heard("Hey Geine ,, order vada pav")
+    expect(page.locator(".decision")).to_be_visible()
+    expect(page.locator("#summary")).to_contain_text("Vada Pav")
+    heard("cancel the order")
+    expect(page.locator(".bubble").last).to_contain_text("Checkout stopped")
     page.click("#wake")
     page.evaluate("dictate('Hey Genie, order fruit custard')")
-    assert len(calls) == 5
+    assert len(calls) == 8
     assert page.evaluate("document.body.scrollWidth<=innerWidth")
 
 

@@ -17,6 +17,9 @@ def check(client):
         return result
 
     try:
+        for tag in ("peanuts", "gluten"):
+            ask(f"Hey Geine ,, order vada pav without {tag}", "no_match")
+        assert not client.get("/api/cart").raise_for_status().json()["items"]
         ask("order 1.5 dosa", "clarify")
         ask("order dosa without peanuts and sesame", "clarify")
         picks = ask("show me dosa without peanuts & milk and under 450", "suggestion")

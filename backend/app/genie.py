@@ -3,6 +3,7 @@ import os
 import re
 
 from . import meals
+from .speech import conversational
 from .hinglish import normalize
 from .genie_intent import Search, TAGS, WORDS, local_search, spoken_request, suggest
 
@@ -225,6 +226,14 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
         state["order"] = receipt["order_id"]
         state.pop("preferences", None)
         return answer("placed", f'Simulated order placed for ₹{receipt["total"]}.', order=receipt)
+    # Only the literal replies above can authorize a purchase.
+    text = conversational(text)
+    if not text or text in {"hey", "hi", "hello", "genie"}:
+        return clarify("Hi! What would you like to eat?")
+    if text == "cancel my order" and approval:
+        return answer("stopped", "Checkout stopped. Your cart is unchanged. No earlier order was cancelled.")
+    if text in {"stop", "cancel"} and not approval and state.get("order"):
+        return clarify("Do you mean the last order in this chat? Say “cancel my order” to cancel it.")
     if text in {"no", "nahi", "stop", "cancel", "नहीं"}:
         return answer("stopped", "Checkout stopped. Your cart is unchanged.")
     text = normalize(spoken_request(text))
@@ -238,8 +247,28 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
         if not state.get("order"):
             return clarify("I have no order in this chat. Which order do you mean?")
         tool = "cancel_order" if text.startswith("cancel") else "track_order"
-        result = await call(tool, order_id=state["order"])
-        return answer("order", result["status"].replace("_", " ").title(), order=result)
+        try:
+            result = await call(tool, order_id=state["order"])
+        except Rejected:
+            if tool != "cancel_order":
+                raise
+            result = await call("track_order", order_id=state["order"])
+            if result["status"] not in {"OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"}:
+                raise
+        replies = {
+            "PLACED": "Your order is in. We’re waiting for the restaurant to accept it.",
+            "ACCEPTED": "The restaurant accepted your order.",
+            "PREPARING": "The kitchen is preparing your food.",
+            "OUT_FOR_DELIVERY": "Your order is on its way.",
+            "DELIVERED": "Your order has been delivered.",
+            "CANCELLED": "Your order has been cancelled.",
+        }
+        reply = replies[result["status"]]
+        if tool == "cancel_order" and result["status"] != "CANCELLED":
+            reply += " I can’t cancel it after dispatch."
+        return answer("order", reply, order=result)
+    if re.search(r"\b(?:cancel|cancle)\b|कैंसिल", text):
+        return clarify("Nothing was cancelled. Do you want to stop checkout or cancel a placed order?")
 
     cart = await call("view_cart")
     items, version = cart["items"], cart["version"]
@@ -445,7 +474,7 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
                                "I couldn’t match that restaurant to an eligible menu in your city.")
         # Exact catalogue requests should not turn into an unrelated model suggestion.
         specific = request.query in CUISINES or re.fullmatch(
-            r"(?:[a-z]+ )?(?:biryani|desserts?|dosa|idli|pizza|burger|paratha|curry|roll|fried rice)",
+            r"(?:[a-z]+ )?(?:vada pav|biryani|desserts?|dosa|idli|pizza|burger|paratha|curry|roll|fried rice)",
             request.query,
         )
         if not choices and request.query and available > 0 and not specific:

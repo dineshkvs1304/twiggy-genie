@@ -32,7 +32,7 @@ function stopAudio() {
   }
 }
 const supported = window.isSecureContext && !!Recognition;
-const wake = /^(?:hey|hi|hello|हे|हाय)\s+(?:genie|gennie|geni|jeannie|jini|जीनी|जिनी|जिन्नी)(?=$|[\s,!.?।])/iu;
+const wake = /^(?:hey|hi|hello|हे|हाय)[\s,]+(?:genie|geine|gennie|geni|jeannie|jini|जीनी|जिनी|जिन्नी)(?=$|[\s,!.?।])/iu;
 const consent = /^(?:yes|haan|ha|हाँ|हां)[.!।]*$/i;
 let handsFree = false, followUntil = 0, restart, failures = 0;
 
