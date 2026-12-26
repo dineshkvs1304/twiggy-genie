@@ -1,7 +1,6 @@
 # Discovery and cart controls
 
-Apply this update over Phase 15. Keep the existing database, server configuration and images.
-Start the local app and visit http://127.0.0.1:8000/. Reload with Ctrl+F5 after updating.
+Start the app with the seeded development database and open http://127.0.0.1:8000/.
 
 - Restaurants and Dishes share the server's discovery response. The client displays
   dishes in groups of 12. The service returns up to 20 restaurants, enough for each
@@ -20,7 +19,7 @@ Start the local app and visit http://127.0.0.1:8000/. Reload with Ctrl+F5 after 
 
 ## Verify locally
 
-Use the project root and the same Node and Python environment as Phase 15.
+Run from the repository root with Node and the Python virtual environment available.
 
     node scripts/check_discovery_logic.mjs
     python scripts/check_discovery.py

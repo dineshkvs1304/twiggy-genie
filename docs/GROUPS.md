@@ -1,6 +1,6 @@
 # Group orders
 
-Apply this patch over Phase 19. With the development environment active, run
+With the development environment active, run
 python -m alembic upgrade head before starting the app. Revision 0004 adds
 group_drafts. It does not replace any existing tables.
 

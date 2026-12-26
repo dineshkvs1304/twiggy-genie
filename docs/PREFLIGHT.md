@@ -2,7 +2,6 @@
 
 ## Local check
 
-Apply over Phase 22+. No new package or migration is needed for the storefront.
 Use the existing seeded local server on port 8000 with GROQ_API_KEY unset.
 Run python scripts/check_recovery.py from a second activated terminal.
 It creates six temporary profiles and revokes the sessions. Simulated profile
@@ -65,5 +64,4 @@ Only run the following against a database dedicated to this project.
    through 31 January. Verify both links before the irreversible submission.
 
 Local verification used a fresh PostgreSQL database, the Python release entry
-point on port 8791, and MCP Inspector and the Node SDK via loopback. A public
-proxy, real microphone, external model and Docker image build remain unverified.
+point on port 8791, and MCP Inspector and the Node SDK via loopback. Public HTTP, MCP and external model checks are recorded in the live validation workflow. Docker image build and broad physical-device voice coverage remain separate checks.

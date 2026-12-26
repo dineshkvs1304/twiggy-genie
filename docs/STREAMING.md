@@ -1,6 +1,6 @@
 # Streaming Genie
 
-Run the Phase 13 server on port 8000. No new packages or migrations are needed.
+Run the local server on port 8000.
 Run these from the project root in a separate terminal.
 
     python scripts/stream_genie.py check

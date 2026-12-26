@@ -1,6 +1,6 @@
 # Twiggy web storefront
 
-Start the Phase 14 backend from the project root and visit http://127.0.0.1:8000/.
+Start the backend from the project root and visit http://127.0.0.1:8000/.
 FastAPI serves the frontend directory after its API and MCP routes. No Node build
 or extra server is required. Keep the frontend folder in the deployment image.
 

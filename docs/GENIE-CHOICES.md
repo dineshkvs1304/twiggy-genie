@@ -1,7 +1,6 @@
 # Genie recommendations
 
-Apply this patch over Phase 16 and restart Uvicorn. Refresh the storefront with
-Ctrl+F5. No dependency or database changes are required.
+Genie returns up to three distinct dish suggestions from the authenticated catalogue.
 
 Try "show me dosa", then "something cheaper" or "add the second one".
 Dishes come from the existing authenticated MCP search. Suggestions are grouped

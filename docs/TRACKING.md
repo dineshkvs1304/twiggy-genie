@@ -1,6 +1,5 @@
 # Live order tracking
 
-This patch runs on Phase 20. No new packages, secrets or migrations are required.
 Open Genie, order a dish, and confirm. Leave chat open to see the server advance
 the latest order in that conversation. Open Orders for other orders or after
 refreshing the page. The host can also see group orders there.

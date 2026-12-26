@@ -1,6 +1,6 @@
 # Genie chat
 
-Use Python 3.11+ and the seeded local database from the previous phases.
+Use Python 3.12 and a seeded local PostgreSQL database.
 Install backend/requirements-agent.txt, start Uvicorn on port 8000 and run
 scripts/check_genie.py or scripts/chat_genie.py with Python. These scripts
 create test users and simulated order records and revoke the sessions on exit.

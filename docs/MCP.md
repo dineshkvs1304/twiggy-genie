@@ -1,6 +1,6 @@
 # Twiggy Genie MCP
 
-Start the Phase 10 database and use the same virtual environment and JWT key as the REST application.
+Start PostgreSQL and activate the Python virtual environment. MCP shares the REST application's session signing key.
 
     python -m pip install -r backend/requirements-mcp.txt
     python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
@@ -49,4 +49,4 @@ external host (include the port if presented by the proxy) and MCP_ALLOWED_ORIGI
 with trusted browser origins including scheme. Both are comma-separated additions
 to local defaults. Use HTTPS and preserve Host and Authorization at the reverse proxy.
 The origin allowlist does not enable browser CORS. Validate the published endpoint
-with an external client separately. No public deployment is included here.
+with an external client. The current simulator is available at https://twiggy-genie-45iy.onrender.com/mcp.

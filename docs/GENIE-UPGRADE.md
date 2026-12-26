@@ -1,6 +1,5 @@
-# Storefront and Genie upgrade
+# Meal planning and conversational ordering
 
-Apply to Phase 22. No new database migration, provider key or runtime dependency.
 The homepage has a scrollable cuisine selector. Select a cuisine again to clear it.
 The storefront uses existing food imagery and fonts. See VOICE.md for voice controls.
 
@@ -27,8 +26,7 @@ The storefront uses existing food imagery and fonts. See VOICE.md for voice cont
 ## Trust boundaries
 
 Genie parses common requests locally. An optional model can still propose a
-validated search for unmatched queries. It cannot place orders. The new logic
-does not require a model. Tool 14, add_bundle, accepts a map of dish IDs to
+validated search for unmatched queries. It cannot place orders. Meal planning does not require a model. Tool 14, add_bundle, accepts a map of dish IDs to
 positive quantities, an expected cart version and optional max_total. The
 server locks the cart, builds the complete proposed basket and checks all
 existing safety rules before committing once. Any rejection leaves every
@@ -56,9 +54,8 @@ node tools/mcp-check/verify.mjs
 
 Use the existing Playwright browser installation and MCP Inspector dependencies.
 These tests create simulated user records and orders. Reports in reports/upgrade
-capture this run. The previous Phase 22 results remain in reports/baseline.json.
+capture this run. The original baseline remains in reports/baseline.json.
 The local run recorded 34 verified successes from 40, six safe no-match outcomes,
 zero observed violation cases, 3.15 mean tools per task and no model calls.
 The 60 independent adversarial checks include 22 new bundle rejection cases.
-They do not reveal private competition tests. A live provider run, real voice
-quality and public deployment still require separate validation.
+They do not reveal private competition tests. Hosted verification is tracked separately in GitHub Actions.

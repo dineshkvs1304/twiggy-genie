@@ -1,6 +1,6 @@
 # Verify Twiggy with external clients
 
-Start the Phase 11 FastAPI app on 127.0.0.1:8000 using the local development database.
+Start the FastAPI app on 127.0.0.1:8000 using the local development database.
 Use Node 24.24.0 (tested) and run these commands from tools/mcp-check.
 
     npm ci --ignore-scripts --no-audit --no-fund
