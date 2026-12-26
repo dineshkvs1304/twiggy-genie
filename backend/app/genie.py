@@ -5,7 +5,7 @@ import re
 from . import dialogue, meals, planner, followups, recovery
 from .speech import conversational
 from .hinglish import normalize
-from .genie_intent import Search, TAGS, WORDS, local_search, spoken_request, suggest
+from .genie_intent import Search, TAGS, WORDS, local_search, menu_choice, spoken_request, suggest
 
 
 CUISINES = {"north indian", "south indian", "biryani", "chinese", "healthy",
@@ -724,8 +724,17 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
             if enabled and emit:
                 emit("model_start", {"provider": "groq"})
             parsed = await suggest(message, stream=emit is not None, usage=usage, names=names)
-            if parsed and names and parsed.query not in names:
-                parsed = None
+            if enabled:
+                if not parsed:
+                    usage["outcome"] = "no_valid_tool_call"
+                else:
+                    label = menu_choice(parsed.query, names)
+                    if label:
+                        parsed.query = label
+                        usage["outcome"] = "menu_match"
+                    else:
+                        usage["outcome"] = "abstained" if not parsed.query.strip() else "unknown_label"
+                        parsed = None
             if enabled and emit:
                 emit("model_end", {"provider": "groq", "validated": parsed is not None, "usage": usage})
             if parsed and parsed.query.strip() and set(parsed.avoid) <= TAGS:

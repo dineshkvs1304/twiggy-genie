@@ -2,10 +2,17 @@ from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, patch
 
 from backend.app.genie import turn
-from backend.app.genie_intent import Search, local_search, spoken_request
+from backend.app.genie_intent import Search, local_search, menu_choice, spoken_request
 
 
 class ReleaseDialogueTests(IsolatedAsyncioTestCase):
+    def test_menu_label_normalization_is_unambiguous(self):
+        names = ["Veg Dum Biryani", "Paneer Biryani"]
+        self.assertEqual(menu_choice("  veg DUM   biryani ", names), names[0])
+        self.assertIsNone(menu_choice("biryani", names))
+        self.assertIsNone(menu_choice("Veg Dum Biryani extra", names))
+        self.assertIsNone(menu_choice("rice", ["Rice", "RICE"]))
+
     def test_colloquial_caps(self):
         for words in ("₹280 tops", "rs 280 max", "my limit is ₹280", "i can only spend 280"):
             with self.subTest(words=words):

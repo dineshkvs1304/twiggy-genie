@@ -52,7 +52,7 @@ jobs:
       - name: Check compound requests and catalogue-grounded inference
         if: ${{ !cancelled() && steps.release.outcome == 'success' }}
         run: python scripts/check_live_agent.py
-      - name: Evaluate 12 indirect dish descriptions across six cities
+      - name: Verify menu matching for 12 descriptions across six cities
         if: ${{ !cancelled() && steps.release.outcome == 'success' }}
         env:
           DESCRIPTION_INTERVAL_SECONDS: "15"
