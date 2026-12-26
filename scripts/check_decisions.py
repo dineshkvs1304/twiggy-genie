@@ -6,6 +6,7 @@ import re
 from collections import Counter
 
 from evaluate_genie import DISHES, OUT, STORES, load
+from quality_report import render
 
 READS = {"view_cart", "search_restaurants", "get_menu", "explain_availability"}
 
@@ -112,6 +113,7 @@ def main():
             print("\nFollow-ups are scored separately from the original requests.\n", file=summary)
             for number, outcome in followups.items():
                 print(f"- Task {number} — {outcome}", file=summary)
+    render(cases, report, decisions, recovery)
     assert len(decisions) == 40 and not counts["failure"]
 
 

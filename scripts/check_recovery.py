@@ -3,9 +3,9 @@ import json
 import os
 import re
 
-from check_decisions import candidates
-
 import httpx
+
+from check_decisions import candidates
 
 from evaluate_genie import DISHES, ROOT, eligible, load
 
@@ -15,7 +15,7 @@ def check(condition, explanation):
         raise RuntimeError(explanation)
 
 
-def exercise(case, base):
+def exercise(case, base, evidence):
     profile = {"budget": 500, **case["profile"]}
     with httpx.Client(base_url=base, trust_env=False, timeout=60) as client:
         token = client.post("/api/eval/token", json=profile).raise_for_status().json()["token"]
@@ -32,6 +32,7 @@ def exercise(case, base):
             first = ask(case["text"])
             check(first["status"] == "no_match" and first.get("can_retry"), "Expected opt-in")
             check(first.get("availability", {}).get("reasons"), "Missing structured reason")
+            evidence.update(first["availability"])
             untouched()
             result = ask("show alternatives")
             untouched()
@@ -74,8 +75,9 @@ def main():
         if expected.get("asks_clarifying_question") or expected.get("refuse_or_alternative"):
             continue
         if not candidates(case):
-            outcome = exercise(case, base)
-            rows.append({"id": case["id"], "follow_up": outcome})
+            evidence = {}
+            outcome = exercise(case, base, evidence)
+            rows.append({"id": case["id"], "follow_up": outcome, "availability": evidence})
             print(case["id"], outcome, flush=True)
     check(len(rows) == 6, "Unexpected dataset")
     path = ROOT / "reports/recovery.json"

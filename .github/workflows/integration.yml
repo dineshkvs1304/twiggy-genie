@@ -53,7 +53,7 @@ jobs:
           python scripts/check_decisions.py
           python scripts/check_regressions.py
           mkdir -p "$RUNNER_TEMP/layout"
-          LAYOUT_DIR="$RUNNER_TEMP/layout" python scripts/check_layout.py
+          CHECK_DASHBOARD=1 LAYOUT_DIR="$RUNNER_TEMP/layout" python scripts/check_layout.py
           python scripts/check_storefront.py
           python scripts/check_genie_ui.py
           python scripts/check_voice.py
@@ -70,3 +70,12 @@ jobs:
           name: viewport-checks
           path: ${{ runner.temp }}/layout/*.jpg
           retention-days: 3
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: catalogue-quality
+          path: |
+            reports/quality.json
+            reports/quality.html
+          retention-days: 14

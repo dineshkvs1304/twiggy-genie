@@ -5,6 +5,16 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 
+def check_dashboard(page):
+    report = Path(__file__).resolve().parents[1] / "reports" / "quality.html"
+    page.goto(report.as_uri())
+    expect(page.locator("tbody tr:visible")).to_have_count(40)
+    page.locator("select").select_option(label="unavailable with recovery")
+    expect(page.locator("tbody tr:visible")).to_have_count(6)
+    expect(page.locator("tbody")).to_contain_text("minimum alternative cost")
+    page.close()
+
+
 def check_wake(page):
     requests = []
     page.on("request", lambda r: requests.append(r.url) if r.url.endswith("/api/eval/token") else None)
@@ -56,6 +66,8 @@ if __name__ == "__main__":
     with sync_playwright() as driver:
         browser = driver.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
         try:
+            if os.getenv("CHECK_DASHBOARD"):
+                check_dashboard(browser.new_page())
             check_wake(browser.new_page())
             exercise(browser.new_page(reduced_motion="reduce"))
         finally:
