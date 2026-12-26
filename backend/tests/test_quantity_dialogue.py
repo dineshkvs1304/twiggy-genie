@@ -13,7 +13,7 @@ class QuantityDialogueTests(IsolatedAsyncioTestCase):
         for message, expected in [
             ("change quantity", "How many"),
             ("ok change quantity to 2", "over budget"),
-            ("make it to doses", "two dosas"),
+            ("make it to doses", "How many"),
             ("make it 2 dosas", "over budget"),
             ("show me non vegetarian food", "saved diet"),
             ("add chicken biryani", "saved diet"),
@@ -22,3 +22,9 @@ class QuantityDialogueTests(IsolatedAsyncioTestCase):
             result = await turn(message, state, call, str, str)
             self.assertIn(expected, result["reply"], message)
             self.assertNotIn("approval", state)
+
+    def test_paraphrases(self):
+        from backend.app.contextual import quantity_request
+        for text in ("change quantity to 2", "ok change quantity to 2", "make that three", "make it 2 dosas"):
+            self.assertIn(quantity_request(text), (2, 3))
+        self.assertIsNone(quantity_request("do not change quantity to 2"))

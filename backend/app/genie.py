@@ -2,7 +2,7 @@
 import os
 import re
 
-from . import dialogue, meals, planner, followups, recovery
+from . import dialogue, meals, planner, followups, recovery, contextual
 from .speech import conversational
 from .hinglish import normalize
 from .genie_intent import Search, TAGS, WORDS, local_search, menu_choice, spoken_request, suggest
@@ -362,26 +362,18 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
 
     cart = await call("view_cart")
     items, version = cart["items"], cart["version"]
-    quantity_request = re.fullmatch(r"(?:change|set) (?:the )?quantity(?: to (one|two|three|four|[1-9]\\d?))?", text)
-    if quantity_request:
-        if not items:
-            return clarify("Your cart is empty. Which dish would you like?")
-        if not quantity_request[1]:
-            return clarify("How many portions would you like? Say “change quantity to 2”.")
-        text = "make it " + quantity_request[1]
-        proposal = retry = None
-    if re.fullmatch(r"make it (?:to )?(?:dosa|dosas|doses)", text):
-        return clarify("Did you mean two dosas, or a different quantity? Please specify the number.")
-    if len(items) == 1 and re.fullmatch(r"make it (one|two|three|four|[1-9]\\d?) dosas?", text) and "dosa" in items[0]["name"].casefold():
-        text = "make it " + text.split()[2]
-        proposal = retry = None
-    if EDIT.fullmatch(text) and not proposal and len(items) == 1:
-        match = EDIT.fullmatch(text)
-        amount = match[1] or match[2]
-        count = WORDS.get(amount) or int(amount)
+    edit_request = contextual.quantity_request(text)
+    if edit_request is not None:
+        if len(items) != 1:
+            return clarify("Which cart item should I change? Give its name and quantity.")
         item = items[0]
-        if not count:
-            return clarify("Would you like to remove this item?")
+        count = edit_request
+        if count == -1:
+            return clarify("How many portions would you like? Please specify the number.")
+        if count == -2:
+            count = item["quantity"] + 1
+        if not 1 <= count <= 99:
+            return clarify("Please choose a quantity from 1 to 99.")
         if item["price"] * count > cart["budget"] - cart["total"] + item["line_total"]:
             return clarify("That quantity would go over budget. How many should I use?")
         await call("update_cart", dish_id=item["dish_id"], quantity=count, expected_version=version)
@@ -789,6 +781,10 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
                                and d["name"].split(" (", 1)[0] == parsed.query
                                and d["price"] * request.quantity <= limit]
         if not choices:
+            if items and not specific and not request.avoid and not request.nonveg and not request.veg and not request.jain and not request.eggetarian:
+                hint = await contextual.interpret(message, items)
+                if hint:
+                    return clarify(hint)
             if available > 0 and request.query and specific:
                 return unavailable(state, request, version, available,
                                    f'No open restaurant has an eligible “{request.query}” '
