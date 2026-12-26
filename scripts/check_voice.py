@@ -53,7 +53,13 @@ def check(page):
     mic.click()
     expect(draft).to_have_value("dosa")
     draft.fill("")
+    expect(page.locator("#readback")).to_have_text("Audio off")
+    page.click("#wake")
+    expect(page.locator("#readback")).to_have_text("Audio off")
+    page.click("#wake")
+    assert page.evaluate("spoken.length") == 0
     page.click("#readback")
+    expect(page.locator("#readback")).to_have_text("Audio on")
     page.select_option("#language", "en-IN")
     assert not calls
     mic.click()

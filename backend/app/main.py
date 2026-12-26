@@ -30,7 +30,7 @@ from .models import Address, Cart, CartItem, Restaurant, User
 from .profiles import Credentials, Profile, Signup
 from .sessions import issue, resolve
 
-app = FastAPI(title="Twiggy Genie", version="0.16.1", lifespan=mcp_server.lifespan)
+app = FastAPI(title="Twiggy Genie", version="0.16.2", lifespan=mcp_server.lifespan)
 app.add_middleware(CachePolicy)
 app.router.routes.append(mcp_server.route)
 hasher = PasswordHasher()

@@ -365,8 +365,10 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
     if cart.get("profile_diet") in {"veg", "jain", "eggetarian"} and re.fullmatch(r"(?:add|order|show me|find me|i want) (?:a |some )?(?:non[ -]?veg(?:etarian)?(?: food| dishes)?|(?:chicken|mutton|fish|prawn|beef|pork)(?: [a-z]+)?)", text):
         return clarify("Your saved diet does not allow non-vegetarian dishes. Your cart is unchanged. Would you like vegetarian alternatives?")
     edit_request = contextual.quantity_request(text)
-    if edit_request is not None:
+    if edit_request is not None and not proposal:
         if len(items) != 1:
+            if len(items) > 1 and edit_request > 0:
+                state["edit"] = dict(command=f"make it {edit_request}", version=version)
             return clarify("Which cart item should I change? Give its name and quantity.")
         item = items[0]
         count = edit_request

@@ -201,7 +201,6 @@ export function mountVoice(pending = false) {
     if (handsFree) return resetVoice();
     handsFree = true;
     failures = 0;
-    enabled = canSpeak;
     listen();
   };
   micButton.onclick = () => {
