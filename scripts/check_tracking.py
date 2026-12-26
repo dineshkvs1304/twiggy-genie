@@ -8,8 +8,14 @@ ORIGIN = os.getenv("TWIGGY_TEST_ORIGIN", "http://127.0.0.1:8000").rstrip("/")
 
 
 def send(page, message):
+    # Results can render before the concurrent cart read finishes.
+    expect(page.locator("main")).not_to_have_attribute("inert", "")
     page.fill("#ask input", message)
     page.click("#ask button")
+    expect(page.locator("#panel")).to_have_attribute("data-view", "genie")
+    expect(page.locator(".bubble.mine").last).to_have_text(message)
+    expect(page.locator("#panel")).not_to_have_attribute("aria-busy", "true", timeout=55000)
+    expect(page.locator(".decision")).to_be_visible()
     page.click('.decision [data-id="yes"]')
     expect(page.locator("#chat-delivery")).to_be_visible()
 

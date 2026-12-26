@@ -54,6 +54,8 @@ jobs:
         run: python scripts/check_live_agent.py
       - name: Evaluate 12 indirect dish descriptions across six cities
         if: ${{ !cancelled() && steps.release.outcome == 'success' }}
+        env:
+          DESCRIPTION_INTERVAL_SECONDS: "15"
         run: python scripts/evaluate_descriptions.py
       - name: Meal suggestions and optional model
         if: ${{ !cancelled() && steps.release.outcome == 'success' }}

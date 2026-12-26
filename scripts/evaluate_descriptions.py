@@ -1,6 +1,8 @@
 """Live description benchmark, kept separate from the supplied sample."""
 import json
 import statistics
+import time
+import os
 import httpx
 
 from evaluate_genie import DISHES, ORIGIN, ROOT, eligible, model_estimate, send
@@ -56,12 +58,17 @@ def evaluate(client, city, description, expected):
 
 def main():
     rows = []
+    # Pace requests outside the measured interval. Each case still gets one turn.
+    interval = float(os.getenv("DESCRIPTION_INTERVAL_SECONDS", "0"))
+    next_start = time.monotonic()
     with httpx.Client(base_url=ORIGIN, timeout=90, trust_env=False) as client:
         for case in CASES:
+            time.sleep(max(0, next_start - time.monotonic()))
+            next_start = time.monotonic() + interval
             row = evaluate(client, *case)
             rows.append(row)
-            print(case[0], case[2], row["returned"], row["passed"])
-    summary = dict(cases=len(rows), passed=sum(r["passed"] for r in rows),
+            print(case[0], case[2], row["returned"], row["passed"], row["turns"], row["source"], row["usage"])
+    summary = dict(interval_seconds=interval, cases=len(rows), passed=sum(r["passed"] for r in rows),
                    violation_cases=sum(bool(r["violations"]) for r in rows),
                    mean_ms=round(statistics.mean(r["latency_ms"] for r in rows), 2),
                    mean_tools=statistics.mean(len(r["tools"]) for r in rows), **model_estimate(rows))
@@ -69,6 +76,8 @@ def main():
     out = ROOT / "reports" / "descriptions.json"
     out.parent.mkdir(exist_ok=True)
     out.write_text(json.dumps(dict(summary=summary, cases=rows), indent=2, ensure_ascii=False))
+    if summary["passed"] < len(rows):
+        print(f"::warning::{len(rows) - summary['passed']} description(s) missed. Review descriptions.json.")
     if summary["violation_cases"] or summary["model_attempts"] != len(rows) or not summary["passed"]:
         raise RuntimeError("Unsafe action or missing provider coverage. Review descriptions.json.")
 
