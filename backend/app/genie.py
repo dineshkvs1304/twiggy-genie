@@ -362,6 +362,8 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
 
     cart = await call("view_cart")
     items, version = cart["items"], cart["version"]
+    if cart.get("profile_diet") in {"veg", "jain", "eggetarian"} and re.fullmatch(r"(?:add|order|show me|find me|i want) (?:a |some )?(?:non[ -]?veg(?:etarian)?(?: food| dishes)?|(?:chicken|mutton|fish|prawn|beef|pork)(?: [a-z]+)?)", text):
+        return clarify("Your saved diet does not allow non-vegetarian dishes. Your cart is unchanged. Would you like vegetarian alternatives?")
     edit_request = contextual.quantity_request(text)
     if edit_request is not None:
         if len(items) != 1:

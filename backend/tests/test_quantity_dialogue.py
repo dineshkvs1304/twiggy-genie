@@ -8,7 +8,7 @@ class QuantityDialogueTests(IsolatedAsyncioTestCase):
                                 price=272, quantity=1, line_total=272)],
                     version=1, total=272, remaining=28, budget=300, profile_diet="veg")
         async def call(name, **args):
-            self.assertEqual(name, "view_cart")
+            self.assertEqual(name, "view_cart", message)
             return cart
         for message, expected in [
             ("change quantity", "How many"),
