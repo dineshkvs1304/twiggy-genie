@@ -5,6 +5,32 @@ Order food through a browser or an MCP-compatible assistant. Genie searches a su
 **Live demo:** https://twiggy-genie-45iy.onrender.com/  
 **MCP endpoint:** https://twiggy-genie-45iy.onrender.com/mcp
 
+## Architecture at a glance
+
+```mermaid
+flowchart TD
+    Browser[Browser and voice input] --> API[FastAPI REST and SSE]
+    Client[External AI assistant] --> MCP[MCP server]
+    API --> Genie[Genie conversation engine]
+    Genie -->|Optional intent interpretation| Groq[Groq]
+    Genie --> MCP
+    API --> Commerce[Commerce and safety services]
+    MCP --> Commerce
+    Commerce --> DB[(PostgreSQL)]
+```
+
+The conversation engine interprets requests, while the commerce services enforce dietary restrictions, budgets and checkout approval. See [ARCHITECTURE.md](ARCHITECTURE.md) for the data model and request lifecycle.
+
+## Technology stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | HTML, CSS, JavaScript, Web Speech API |
+| Backend | Python 3.12, FastAPI, SQLAlchemy, Alembic |
+| AI and tools | Local intent rules, optional Groq inference, MCP Streamable HTTP |
+| Database | Neon PostgreSQL |
+| Deployment and testing | Docker, Render, GitHub Actions, unittest, Playwright |
+
 ## Trying the demo
 
 Open the live link in a private browser window. Render's free service can sleep when idle; the first visit may take about a minute or longer while the application and database wake up. Refresh if startup fails. No local server or developer intervention is required during normal operation. Free hosting has no uptime guarantee.
@@ -72,6 +98,10 @@ Run integration checks against a disposable seeded database. The original 40 sup
 ## Release checks
 
 The v0.16.2 simulator run passed 283 unit tests, 105 adversarial checks, 50 regression checks and 26 noisy-request checks. See the [simulator run](https://github.com/dineshkvs1304/twiggy-genie/actions/runs/51971226628). Production checks run separately; see the live validation workflow for their current result. The repository safety check scans full Git history for sensitive paths and known credential patterns, not every possible secret format.
+
+## Development and AI usage
+
+I worked on application code, local setup, manual debugging, interface design, feature selection, hosting configuration and hands-on testing. AI assisted with planning, implementation, debugging, automated tests and documentation. The [AI usage log](AI_USAGE.md) records these contributions in more detail.
 
 ## Design and development
 
