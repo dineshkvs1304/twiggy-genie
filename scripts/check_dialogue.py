@@ -73,6 +73,7 @@ def dialogue(client):
         options = ask("I have ₹300 including everything.", "suggestion")["options"]
         assert options and all(d["price"] <= 300 for d in options)
         assert not client.get("/api/cart").raise_for_status().json()["items"]
+        assert "₹300" in ask("what's my budget?", "cart")["reply"]
         cart = ask("add it", "preview")["cart"]
         assert cart["total"] <= 300
         ask("Haan kar do, but wait, don't place it yet.", "stopped")

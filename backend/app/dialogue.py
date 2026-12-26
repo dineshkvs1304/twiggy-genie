@@ -31,11 +31,15 @@ def boundary(text):
         tag = "peanut " if re.search(r"ground[ -]?nuts?|peanuts?|moongfali", text) else ""
         return "clarify", (f"I can’t verify {tag}traces or kitchen cross-contact from menu labels. "
                            "I haven’t added or ordered anything. Please check directly with the restaurant.")
+    if PAUSE.search(text) and re.search(r"\b(?:cancel|cancle)\b", text):
+        return "clarify", "I haven’t cancelled or placed anything. Would you like to see your order status?"
     if PAUSE.search(text):
         return "stopped", "I’ll hold off. Your cart is unchanged. Ask for a fresh preview when you’re ready."
     if FORGET.search(text):
         return "clarify", ("I’ve dropped the pending suggestions. Your cart and saved preferences are unchanged. "
                            "Which dish or instructions should I keep?")
+    if re.fullmatch(r"(?:hi|hello|hey|good morning|good afternoon|good evening)[, ]+(?:how are you|how's it going)", text):
+        text = "how are you"
     if text in {"what can you do", "what can you help me with", "how does this work"}:
         text = "help"
     if text in SOCIAL:

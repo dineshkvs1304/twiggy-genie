@@ -214,6 +214,8 @@ def selection(text):
 
 async def preview(call, state, seal):
     cart = await call("preview_order")
+    if state.get("total_limit") and cart["total"] > state["total_limit"]:
+        return clarify(f'Your cart exceeds ₹{state["total_limit"]}. Which item should I change?')
     state["approval"] = seal(cart.pop("confirmation_id"))
     lines = ", ".join(f'{i["quantity"]} × {i["name"]}' for i in cart["items"])
     return answer("preview", f'{lines} · ₹{cart["total"]} · {cart["eta_minutes"]} min. '
@@ -221,6 +223,19 @@ async def preview(call, state, seal):
 
 
 async def turn(message, state, call, seal, unseal, *, emit=None):
+    if state.get("total_limit"):
+        original_call = call
+
+        async def call(name, **args):
+            cap = state.get("total_limit")
+            if cap and name in {"add_to_cart", "add_bundle", "update_cart"}:
+                args["max_total"] = min(cap, args.get("max_total") or cap)
+            result = await original_call(name, **args)
+            if cap and name == "view_cart":
+                budget = min(cap, result["budget"])
+                return dict(result, budget=budget, remaining=budget - result["total"])
+            return result
+
     text = " ".join(message.casefold().split()).rstrip(".!।")
     approval = state.pop("approval", None)
     high = state.pop("high", False)
@@ -240,6 +255,7 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
             state.update(approval=seal(receipt["confirmation_id"]), high=True)
             return answer("confirm_again", f'₹{receipt["total"]} exceeds ₹2,000. '
                           'Reply yes again to place this order, or no to stop.')
+        state.pop("total_limit", None)
         state["order"] = receipt["order_id"]
         state.pop("preferences", None)
         return answer("placed", f'Simulated order placed for ₹{receipt["total"]}.', order=receipt)
@@ -252,6 +268,8 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
         return answer(*interruption)
     if text == "ambiguous correction":
         return clarify("Which dish and final quantity should I use?")
+    if text == "start over":
+        state.pop("total_limit", None)
     if text in {"start over", "forget my picks", "clear suggestions"}:
         return answer("stopped", "I’ve cleared the suggestions. Your cart is unchanged.")
     if not text or text in {"hey", "hi", "hello", "genie"}:
@@ -265,7 +283,7 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
         return answer("stopped", "Checkout stopped. Your cart is unchanged.")
     if re.search(r"\byesterday(?:'s)?\b", text):
         if not re.search(r"\b(?:cheaper|less expensive|for less|lower price)\b", text):
-            return clarify("Would you like me to look for a cheaper version of yesterday’s last order?")
+            return clarify("To compare prices, say “yesterday’s order for less”. Which dish did you have?")
         if re.search(r"\b(?:no|without|allergy|allergic|avoid|under|within|veg|jain|spicy|mild|minutes?)\b|₹", text):
             return clarify("Which dish from yesterday should I search for with those restrictions?")
         return await dialogue.yesterday(call, state, await call("view_cart"), matches_for, offer, clarify)
@@ -276,6 +294,8 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
     if pair or amount:
         cart = await call("view_cart")
         limit = min(int(amount[1]), cart["budget"]) if amount else cart["budget"]
+        if amount:
+            state["total_limit"] = limit
         request = Search(query="", veg=bool(pair), quantity=2 if pair else 1, budget=limit)
         choices = await matches_for(call, request, limit - cart["total"])
         if not choices:
@@ -489,6 +509,10 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
         if usual and items:
             return clarify("Your cart already has items. Would you like to review it first?")
         data = await call("get_recommendations")
+        if state.get("total_limit"):
+            data["picks"] = [d for d in data["picks"] if d["price"] <= cart["remaining"]]
+            if data.get("usual") and data["usual"]["price"] * data["usual"]["quantity"] > cart["remaining"]:
+                return clarify("Your usual would exceed the total. Would you like a cheaper option?")
         if data["version"] != version:
             return clarify("Your cart changed. Can you ask again for fresh picks?")
         if usual:
