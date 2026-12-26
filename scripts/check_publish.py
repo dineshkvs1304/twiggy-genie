@@ -25,7 +25,7 @@ def check():
     if missing:
         raise SystemExit("Missing from Git index: " + ", ".join(sorted(missing)))
     names = set(git("log", "HEAD", "--format=", "--name-only").splitlines()) | tracked
-    dangerous = [p for p in names if re.search(
+    dangerous = [p for p in names if p != ".env.example" and re.search(
         r"(^|/)(\.env($|\.)|\.venv/|node_modules/|id_rsa$|[^/]+\.(key|pem|p12|db)$)", p, re.I)]
     if dangerous:
         raise SystemExit("Review before publishing. Sensitive or generated paths in history/index: "
