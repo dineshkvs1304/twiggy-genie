@@ -11,7 +11,7 @@ Open the live link in a private browser window. Render's free service can sleep 
 
 Use guest access or create a disposable account with a unique email and password. No shared reviewer password is needed. Select a city, diet and budget. Try “Show me a veg dosa under 300”, choose a suggestion, review the cart and explicitly confirm. Orders, delivery progress and prices are simulated; no payment or real delivery takes place.
 
-Chrome with microphone permission supports voice input; try “Hey Genie” while voice mode is enabled. Text input is available when browser speech recognition is unavailable.
+Chrome with microphone permission supports voice input; try “Hey Genie” while voice mode is enabled. Spoken replies are off by default. Turn on Audio separately if you want Genie to read replies aloud. Text input is available when browser speech recognition is unavailable.
 
 ## Local setup
 
@@ -68,6 +68,10 @@ python scripts/check_mcp.py
 ```
 
 Run integration checks against a disposable seeded database. The original 40 supplied intents produced 34 verified passes (85%) and zero observed constraint violations. Six safe no-match cases remain outside the pass count. See [evaluation methodology](docs/EVALUATION.md), reports/baseline.json and the [live validation workflow](https://github.com/dineshkvs1304/twiggy-genie/actions/workflows/live-validation.yml). These are project tests, not the organisers' hidden results.
+
+## Release checks
+
+The v0.16.2 simulator run passed 283 unit tests, 105 adversarial checks, 50 regression checks and 26 noisy-request checks. See the [simulator run](https://github.com/dineshkvs1304/twiggy-genie/actions/runs/51971226628). Production checks run separately; see the live validation workflow for their current result. The repository safety check scans full Git history for sensitive paths and known credential patterns, not every possible secret format.
 
 ## Design and development
 
