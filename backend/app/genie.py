@@ -582,7 +582,7 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
         if quantity > 99:
             return clarify("How many portions should I use, up to 99?")
         text = f"make it {quantity}"
-    targeted = followups.cart_edit(text, items)
+    targeted = None if EDIT.fullmatch(text) else followups.cart_edit(text, items)
     if targeted:
         text, line = targeted
         if not line:
