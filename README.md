@@ -97,7 +97,7 @@ Run integration checks against a disposable seeded database. The original 40 sup
 
 ## Release checks
 
-The v0.16.2 simulator run passed 283 unit tests, 105 adversarial checks, 50 regression checks and 26 noisy-request checks. See the [simulator run](https://github.com/dineshkvs1304/twiggy-genie/actions/runs/51971226628). Production checks run separately; see the live validation workflow for their current result. The repository safety check scans full Git history for sensitive paths and known credential patterns, not every possible secret format.
+The v0.16.2 simulator run passed 283 unit tests, 105 adversarial checks, 50 regression checks and 26 noisy-request checks. See the [simulator run](https://github.com/dineshkvs1304/twiggy-genie/actions/runs/51971226628). The [production validation run](https://github.com/dineshkvs1304/twiggy-genie/actions/runs/51971226590) also passed, including MCP Inspector, concurrent checkout, voice, account navigation, group ordering, memory and tracking. The frozen sample on the hosted service recorded 34/40 passes, zero constraint violations, 2.25 s mean latency and 3.60 s P95 latency. Six separate recovery conversations passed. These measurements describe the evaluation run, not a cold-start guarantee. The repository safety check scans full Git history for sensitive paths and known credential patterns, not every possible secret format.
 
 ## Development and AI usage
 
