@@ -9,7 +9,16 @@ I used AI assistance throughout the project, mainly for planning, code implement
 | Testing | Helped write and extend automated checks and interpret their results. |
 | Documentation | Helped organise and edit the setup and architecture notes. |
 
-My own decisions included the project scope, feature priorities, free hosting requirement and deployment direction. I personally tested the Chrome wake-word and automatic voice submission flow, along with account navigation and conversational behaviour.
+## My contributions
+
+- Wrote and modified application code.
+- Ran local terminal commands and installed and configured dependencies.
+- Investigated and debugged errors manually.
+- Tested voice input, wake-word activation, login and ordering features.
+- Designed the interface and selected features and priorities.
+- Configured GitHub, Render and Neon, choosing free hosting for the project.
+
+AI assisted with these development activities as described above.
 
 The original evaluation dataset was retained. Its six unsuccessful cases were not counted as passes. The test results and Git history record the development iterations.
 
