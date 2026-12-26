@@ -92,8 +92,8 @@ placement = {"type": "object", "oneOf": [output_schema(Receipt), output_schema(A
 TOOLS = {
     "explain_availability": (recovery.Explain, recovery.Availability,
                              "Read local constraints and minimum prices for a request. Does not edit the cart."),
-    "get_recommendations": (Command, recommendations.Recommendations,
-                            "Read eligible meal suggestions and the current user's usual if enabled."),
+    "get_recommendations": (recommendations.RecommendationQuery, recommendations.Recommendations,
+                            "Read eligible meal suggestions and the current user's usual or yesterday’s last delivered items if memory is enabled."),
     "search_restaurants": (Filters, Results, "Find open local restaurants and compatible dishes. Prices in INR, ETA in minutes."),
     "get_menu": (MenuRequest, Menu, "Read all dishes. Only eligible items may be added."),
     "add_bundle": (Bundle, Basket, "Add 2 to 5 distinct dishes in one atomic, versioned cart edit."),
@@ -122,7 +122,7 @@ async def list_tools():
 
 def dispatch(db, uid, name, body):
     if name == "get_recommendations":
-        return recommendations.recommend(db, uid)
+        return recommendations.recommend(db, uid, yesterday=body.yesterday)
     if name in ("search_restaurants", "get_menu", "explain_availability"):
         user = db.get(User, uid)
         address = db.execute(select(Address).where(

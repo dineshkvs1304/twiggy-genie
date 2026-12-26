@@ -1,0 +1,28 @@
+name: Twiggy availability
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3,15 * 1,12 *'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check storefront and database through 31 January IST
+        shell: bash
+        run: |
+          if [[ $(TZ=Asia/Kolkata date +%Y%m%d) -gt 20270131 ]]; then exit 0; fi
+          origin=https://twiggy-genie-45iy.onrender.com
+          for attempt in 1 2 3; do
+            if curl -fsS --max-time 75 "$origin/health" | jq -e '.status == "ok"' &&
+               curl -fsS --max-time 15 "$origin/" -o storefront.html &&
+               grep -q 'id="identity"' storefront.html; then
+              echo "Twiggy is responding on attempt $attempt"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Twiggy health or storefront check failed"
+          exit 1

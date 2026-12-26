@@ -130,3 +130,16 @@ class MemoryTests(TestCase):
         now = datetime(2026, 12, 23, 5, 29, tzinfo=timezone.utc)
         self.assertEqual(meal_at(now)[0], "Breakfast")
         self.assertEqual(meal_at(now + timedelta(minutes=1))[0], "Lunch")
+
+    def test_yesterday_is_private_and_respects_clear(self):
+        from backend.app.recommendations import recommend
+        oid = self.purchase(age=86400)
+        uid = self.db.get(Order, UUID(oid)).user_id
+        self.assertFalse(recommend(self.db, uid, yesterday=True).yesterday)
+        self.memory("enable")
+        self.assertFalse(recommend(self.db, uid).yesterday)
+        lines = recommend(self.db, uid, yesterday=True).yesterday
+        self.assertEqual(len(lines), 1)
+        self.assertEqual(lines[0].name, self.db.get(Dish, "D0009").name)
+        self.memory("clear")
+        self.assertFalse(recommend(self.db, uid, yesterday=True).yesterday)

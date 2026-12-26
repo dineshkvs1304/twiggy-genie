@@ -34,7 +34,18 @@ class Pick(BaseModel):
     reason: str
 
 
+class RecommendationQuery(Command):
+    yesterday: bool = False
+
+
+class PastLine(BaseModel):
+    name: str
+    quantity: int
+    unit_price: int
+
+
 class Recommendations(BaseModel):
+    yesterday: list[PastLine] = []
     enabled: bool
     meal: str
     version: int
@@ -93,7 +104,25 @@ def history(db, user, now):
     return counts, quantities, venues
 
 
-def recommend(db, uid):
+def yesterday_lines(db, user, now):
+    if not user.preferences.get("history_enabled"):
+        return []
+    today = now.astimezone(IST).replace(hour=0, minute=0, second=0, microsecond=0)
+    orders = select(Order.id).where(
+        Order.user_id == user.id, Order.cancelled_at.is_(None),
+        Order.created_at >= today - timedelta(days=1), Order.created_at < today,
+        Order.created_at <= now - DELIVERY)
+    cutoff = user.preferences.get("history_after")
+    if cutoff:
+        orders = orders.where(Order.created_at > datetime.fromisoformat(cutoff))
+    last = orders.order_by(Order.created_at.desc(), Order.id.desc()).limit(1).scalar_subquery()
+    rows = db.execute(select(OrderItem, Dish.name).join(Dish, Dish.id == OrderItem.dish_id)
+                      .where(OrderItem.order_id == last).order_by(OrderItem.dish_id))
+    return [PastLine(name=name, quantity=item.quantity, unit_price=item.unit_price)
+            for item, name in rows]
+
+
+def recommend(db, uid, *, yesterday=False):
     cart = view_cart(db, uid)
     user = db.get(User, uid)
     address = db.scalars(select(Address).where(Address.user_id == uid, Address.is_default.is_(True))).one()
@@ -136,4 +165,5 @@ def recommend(db, uid):
         if len(picks) == 3:
             break
     return Recommendations(enabled=bool(user.preferences.get("history_enabled")),
-                           meal=meal, version=cart.version, usual=usual, picks=picks)
+                           meal=meal, version=cart.version, usual=usual, picks=picks,
+                           yesterday=yesterday_lines(db, user, now) if yesterday else [])

@@ -40,6 +40,10 @@ export async function request(path, method = "GET", body) {
     }
     await new Promise(resolve => setTimeout(resolve, 500 * 2 ** attempt));
   }
+  if (path === "auth/login" && response.status === 401)
+    throw new Error("That email and password don’t match. Try again or create an account.");
+  if (path === "auth/signup" && response.status === 409)
+    throw new Error("That email is already registered. Sign in instead.");
   if (response.status === 401 && sessionStorage.token) {
     sessionStorage.removeItem("token");
     throw new Error("Session expired. Reload this page.");

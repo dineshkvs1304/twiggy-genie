@@ -40,7 +40,8 @@ class Profile(Input):
     @classmethod
     def canonical(cls, values):
         aliases = {"peanuts": "peanut", "milk": "dairy", "eggs": "egg",
-                   "tree nuts": "tree_nut", "soya": "soy", "groundnut": "peanut"}
+                   "tree nuts": "tree_nut", "soya": "soy", "groundnut": "peanut",
+                   "groundnuts": "peanut", "moongfali": "peanut"}
         keys = [v.strip().casefold() for v in values]
         return normalize_allergens([aliases.get(k, k) for k in keys])
 

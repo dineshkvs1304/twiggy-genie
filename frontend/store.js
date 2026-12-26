@@ -174,8 +174,18 @@ function allergyPanel(d) {
     '<small>Cross-contact is unknown. Check with the restaurant for severe allergies.</small></details>';
 }
 async function start() {
+  await waitForService();
+  if (sessionStorage.token) {
+    try {
+      user = await api("profile");
+    } catch (error) {
+      if (sessionStorage.token) throw error;
+      sessionStorage.removeItem("groupId");
+      sessionStorage.removeItem("groupLink");
+      notify("Your session expired. Sign in again to see your account.");
+    }
+  }
   if (!sessionStorage.token) {
-    await waitForService();
     const guest = await api("eval/token", "POST", {
       city: "Bengaluru",
       diet: "nonveg",
@@ -183,8 +193,8 @@ async function start() {
       allergens: [],
     });
     sessionStorage.token = guest.token;
+    user = await api("profile");
   }
-  user = await api("profile");
   $("#city").textContent = user.city;
   $("#identity").textContent = user.email ? "Account" : "Sign in";
   saved = new Set(JSON.parse(localStorage.getItem("saved-" + user.id) || "[]"));
@@ -578,7 +588,7 @@ function account(mode) {
     signup: "Create account",
   }[mode];
   const fields = auth
-    ? `<label>Email<input name="email" required type="email" autocomplete="email"></label><label>Password<input type="password" required name="password" minlength="8" autocomplete="${mode === "login" ? "current" : "new"}-password"></label>`
+    ? `<label>Email<input name="email" required type="email" autocomplete="email"></label><label>Password<input type="password" required name="password" minlength="8" maxlength="128" autocomplete="${mode === "login" ? "current" : "new"}-password"></label>`
     : "";
   openView(
     mode,
@@ -596,9 +606,21 @@ function account(mode) {
     }
  <button class="primary">${auth ? title : "Save preferences"}</button>
  ${auth ? button(mode === "login" ? "signup" : "login", mode === "login" ? "Create an account" : "Sign in instead") : user.email ? button("logout", "Sign out") : button("login", "Sign in")}
- <small>${auth ? "Guest carts stay with the guest session." : "Delivery times use the city centre. Empty the cart before changing your profile."}</small></form>`,
+ <small>${auth ? "Use at least 8 characters for your password. Guest carts stay separate." : "Delivery times use the city centre. Empty the cart before changing your profile."}</small></form>`,
   );
   const form = $("#account");
+  if (auth) {
+    const password = form.elements.namedItem("password");
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "outline";
+    toggle.textContent = "Show password";
+    toggle.onclick = () => {
+      password.type = password.type === "password" ? "text" : "password";
+      toggle.textContent = password.type === "text" ? "Hide password" : "Show password";
+    };
+    password.parentElement.after(toggle);
+  }
   if (form.city) form.city.onchange = () => (form.address.value = "");
   form.onsubmit = (e) => {
     e.preventDefault();
@@ -612,6 +634,7 @@ function account(mode) {
           .filter(Boolean);
       }
       if (auth) {
+        data.email = data.email.trim();
         const res = await api("auth/" + mode, "POST", data);
         sessionStorage.removeItem("groupId");
         sessionStorage.removeItem("groupLink");

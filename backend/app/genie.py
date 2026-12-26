@@ -2,7 +2,7 @@
 import os
 import re
 
-from . import meals, planner, followups, recovery
+from . import dialogue, meals, planner, followups, recovery
 from .speech import conversational
 from .hinglish import normalize
 from .genie_intent import Search, TAGS, WORDS, local_search, spoken_request, suggest
@@ -245,6 +245,11 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
         return answer("placed", f'Simulated order placed for ₹{receipt["total"]}.', order=receipt)
     # Only the literal replies above can authorize a purchase.
     text = conversational(text)
+    interruption = dialogue.boundary(text)
+    if interruption:
+        if proposal and text in dialogue.SOCIAL:
+            state["proposal"] = proposal
+        return answer(*interruption)
     if text == "ambiguous correction":
         return clarify("Which dish and final quantity should I use?")
     if text in {"start over", "forget my picks", "clear suggestions"}:
@@ -258,6 +263,29 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
     if text in {"no", "nahi", "stop", "cancel", "नहीं", "hold on", "not yet", "wait",
                 "don't place it", "don't place the order", "don't order", "do not order", "abhi nahi"}:
         return answer("stopped", "Checkout stopped. Your cart is unchanged.")
+    if re.search(r"\byesterday(?:'s)?\b", text):
+        if not re.search(r"\b(?:cheaper|less expensive|for less|lower price)\b", text):
+            return clarify("Would you like me to look for a cheaper version of yesterday’s last order?")
+        if re.search(r"\b(?:no|without|allergy|allergic|avoid|under|within|veg|jain|spicy|mild|minutes?)\b|₹", text):
+            return clarify("Which dish from yesterday should I search for with those restrictions?")
+        return await dialogue.yesterday(call, state, await call("view_cart"), matches_for, offer, clarify)
+    pair = dialogue.shared_meal(text)
+    if pair and not dialogue.simple_pair(text):
+        return clarify("I won’t assume you both eat meat. Would two vegetarian portions work with both of your restrictions?")
+    amount = dialogue.TOTAL.fullmatch(text)
+    if pair or amount:
+        cart = await call("view_cart")
+        limit = min(int(amount[1]), cart["budget"]) if amount else cart["budget"]
+        request = Search(query="", veg=bool(pair), quantity=2 if pair else 1, budget=limit)
+        choices = await matches_for(call, request, limit - cart["total"])
+        if not choices:
+            return clarify(f"I couldn’t fit that in ₹{limit} including your cart. Would you like to review the cart?")
+        choices.sort(key=lambda d: (-d["rating"], d["price"]))
+        result = offer(state, request, choices, cart["version"], "local")
+        prefix = ("Here’s a vegetarian option for two. " if pair else
+                  f"I’ll keep this pick and your cart within ₹{limit}. Twiggy adds no fees in this simulation. ")
+        result["reply"] = prefix + result["reply"]
+        return result
     text = normalize(spoken_request(text))
     text = followups.SHORTCUTS.get(text, text)
     if text == "unsupported number":

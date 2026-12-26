@@ -96,6 +96,8 @@ jobs:
       - name: Voice controls with simulated recognition
         if: ${{ !cancelled() && steps.release.outcome == 'success' }}
         run: python scripts/check_voice.py
+      - name: Account navigation and conversation safety
+        run: python scripts/check_dialogue.py
       - name: Opt-in preference memory
         if: ${{ !cancelled() && steps.release.outcome == 'success' }}
         run: python scripts/check_memory.py
