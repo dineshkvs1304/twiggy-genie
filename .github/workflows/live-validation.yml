@@ -52,6 +52,9 @@ jobs:
       - name: Check compound requests and catalogue-grounded inference
         if: ${{ !cancelled() && steps.release.outcome == 'success' }}
         run: python scripts/check_live_agent.py
+      - name: Evaluate 12 indirect dish descriptions across six cities
+        if: ${{ !cancelled() && steps.release.outcome == 'success' }}
+        run: python scripts/evaluate_descriptions.py
       - name: Meal suggestions and optional model
         if: ${{ !cancelled() && steps.release.outcome == 'success' }}
         run: |
@@ -128,4 +131,5 @@ jobs:
           path: |
             reports/quality.json
             reports/quality.html
+            reports/descriptions.json
           retention-days: 14

@@ -1,6 +1,9 @@
 name: Twiggy availability
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/availability.yml]
   schedule:
     - cron: '17 3,15 * 1,12 *'
 permissions:

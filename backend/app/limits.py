@@ -74,6 +74,7 @@ class CachePolicy:
             if message["type"] == "http.response.start":
                 headers = message.setdefault("headers", [])
                 headers.extend([
+                    (b"x-frame-options", b"DENY"),
                     (b"x-content-type-options", b"nosniff"),
                     (b"referrer-policy", b"no-referrer"),
                     (b"permissions-policy", b"microphone=(self), camera=()"),

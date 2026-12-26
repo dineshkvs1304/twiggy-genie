@@ -35,6 +35,8 @@ def boundary(text):
         return "clarify", "I haven’t cancelled or placed anything. Would you like to see your order status?"
     if PAUSE.search(text):
         return "stopped", "I’ll hold off. Your cart is unchanged. Ask for a fresh preview when you’re ready."
+    if re.search(r"\b(?:don't|do not|dont|never) (?:add|change|remove|cancel|replace|swap)\b", text):
+        return "clarify", "I’ve left everything as it was. What would you like to check?"
     if FORGET.search(text):
         return "clarify", ("I’ve dropped the pending suggestions. Your cart and saved preferences are unchanged. "
                            "Which dish or instructions should I keep?")
@@ -42,6 +44,10 @@ def boundary(text):
         text = "how are you"
     if text in {"what can you do", "what can you help me with", "how does this work"}:
         text = "help"
+    if re.fullmatch(r"(?:who (?:made|built) you|are you (?:a robot|real|human|an ai))", text):
+        return "clarify", "I’m Twiggy’s virtual food assistant. What are you in the mood for?"
+    if re.fullmatch(r"(?:i (?:can'?t decide|don'?t know what to eat)|help me choose|surprise me)[, ]*", text):
+        return "clarify", "Would you prefer something light or a filling meal?"
     if text in SOCIAL:
         return "clarify", SOCIAL[text]
     if re.search(r"\b(?:weather forecast|stock price|set an alarm|play music|book a cab|tell me a joke)\b", text):

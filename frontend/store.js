@@ -197,6 +197,7 @@ async function start() {
   }
   $("#city").textContent = user.city;
   $("#identity").textContent = user.email ? "Account" : "Sign in";
+  $("#identity").parentElement.setAttribute("aria-label", $("#identity").textContent);
   saved = new Set(JSON.parse(localStorage.getItem("saved-" + user.id) || "[]"));
   recent.length = 0;
   favourites.clear();
@@ -615,11 +616,14 @@ function account(mode) {
     toggle.type = "button";
     toggle.className = "outline";
     toggle.textContent = "Show password";
+    toggle.setAttribute("aria-pressed", "false");
     toggle.onclick = () => {
       password.type = password.type === "password" ? "text" : "password";
+      toggle.setAttribute("aria-pressed", String(password.type === "text"));
       toggle.textContent = password.type === "text" ? "Hide password" : "Show password";
     };
     password.parentElement.after(toggle);
+    form.elements.namedItem("email").focus();
   }
   if (form.city) form.city.onchange = () => (form.address.value = "");
   form.onsubmit = (e) => {
@@ -635,7 +639,20 @@ function account(mode) {
       }
       if (auth) {
         data.email = data.email.trim();
-        const res = await api("auth/" + mode, "POST", data);
+        const submit = form.querySelector(".primary");
+        submit.disabled = true;
+        submit.textContent = mode === "signup" ? "Creating account…" : "Signing in…";
+        let res;
+        try {
+          res = await api("auth/" + mode, "POST", data);
+        } catch (error) {
+          submit.disabled = false;
+          submit.textContent = title;
+          const password = form.elements.namedItem("password");
+          password.value = "";
+          password.focus();
+          throw error;
+        }
         sessionStorage.removeItem("groupId");
         sessionStorage.removeItem("groupLink");
         sessionStorage.token = res.token;
@@ -732,6 +749,11 @@ function responses(result) {
         ? suggestions([["Show alternatives", "show alternatives"], ["View cart", "cart"]])
         : suggestions([["View cart", "cart"]]);
     case "clarify":
+      if (result.reply.includes("cross-contact")) return "";
+      if (result.reply.includes("light or a filling"))
+        return suggestions([["Something light", "something light"], ["Something filling", "something filling"]]);
+      if (result.reply.includes("memory is off"))
+        return button("personal", "Review order memory");
       return suggestions([
         ["Show dosa", "show me dosa"],
         ["Find dessert", "show me dessert"],
@@ -790,6 +812,7 @@ async function forYou(action) {
 function chatPanel() {
   const intro = `<div class="welcome"><div class="eyebrow">${icon("sparkles")} GENIE</div><h3>What sounds good?</h3><p>${esc(user.city)} · ${esc(user.diet)} · ₹${cart.remaining} remaining</p><p>${user.allergens.length ? "Excluding " + esc(user.allergens.join(", ")) : "No allergens saved"}</p>
  ${suggestions([
+   ["Help me choose", "help me choose"],
    ["For my meal", "recommend for me"],
    ["Build a meal", "build a meal under 400"],
    ["Dinner for two", "plan dinner for two"],
@@ -836,12 +859,19 @@ async function send(text) {
   messages.push({ mine: true, text });
   chatPanel();
   $(".chatbar button").disabled = true;
+  $(".chatbar input").readOnly = true;
+  $(".chatbar input").placeholder = "Waiting for Genie…";
   $("#listen").disabled = true;
   const trace = document.createElement("div"),
     reply = document.createElement("div");
   trace.className = "live-steps";
   reply.className = "bubble";
-  content.append(trace, reply);
+  const progress = document.createElement("div");
+  progress.className = "genie-progress";
+  progress.setAttribute("role", "status");
+  progress.textContent = "Checking your request…";
+  content.append(trace, reply, progress);
+  content.scrollTop = content.scrollHeight;
   try {
     const result = await stream(text, (event, data) => {
       if (event === "tool_start" || event === "model_start") {
@@ -851,6 +881,7 @@ async function send(text) {
           event === "model_start"
             ? "Understanding your request"
             : data.tool.replaceAll("_", " ");
+        progress.textContent = event === "model_start" ? "Matching your description to the menu…" : "Checking your request…";
         trace.append(line);
       }
       if (event === "tool_end")
@@ -860,7 +891,10 @@ async function send(text) {
         trace.lastChild.textContent += data.validated
           ? " · ✓"
           : " · unavailable";
-      if (event === "delta") reply.textContent += data.text;
+      if (event === "delta") {
+        progress.hidden = true;
+        reply.textContent += data.text;
+      }
       content.scrollTop = content.scrollHeight;
     });
     const spoken = localReply(result);
@@ -876,6 +910,7 @@ async function send(text) {
     entry.version = cart.version;
     entry.result = result;
     chatPanel();
+    $("#announcement").textContent = spoken;
     speakReply(result);
     const last = content.querySelectorAll(".bubble")[messages.length - 1];
     if (last)

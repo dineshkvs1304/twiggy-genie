@@ -94,3 +94,45 @@
     margin: 4px 0;
   }
 }
+
+.sr-genie {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+.genie-progress {
+  width: fit-content;
+  margin-block: 12px;
+  padding: 9px 14px;
+  border-radius: 14px 14px 14px 4px;
+  background: #fff2e6;
+  color: #80360e;
+  font-size: 14px;
+}
+#account .outline[aria-pressed] {
+  width: fit-content;
+  align-self: flex-start;
+  border: 0;
+  padding: 8px 0;
+  color: #93350f;
+  font-size: 14px;
+}
+#account input, #account select, .chatbar input {
+  min-width: 0;
+  font-size: 16px;
+}
+#panel[data-view="genie"] #actions {
+  max-height: 56dvh;
+  overflow-y: auto;
+}
+@media (max-width: 420px) {
+  #panel .pick .row {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  #panel .pick button, #panel .decision button {
+    min-height: 44px;
+  }
+}

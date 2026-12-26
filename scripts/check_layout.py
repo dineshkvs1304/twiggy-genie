@@ -25,6 +25,34 @@ def check_wake(page):
     page.close()
 
 
+def check_panels(page):
+    page.goto("http://127.0.0.1:8000/")
+    expect(page.locator(".card").first).to_be_visible()
+    for width, height in [(1440, 900), (768, 900), (390, 844), (320, 568), (740, 360)]:
+        page.set_viewport_size({"width": width, "height": height})
+        page.get_by_role("button", name="Sign in", exact=True).click()
+        expect(page.locator("#account input[type=email]")).to_be_focused()
+        page.get_by_role("button", name="Show password").click()
+        expect(page.locator("[name=password]")).to_have_attribute("type", "text")
+        page.get_by_role("button", name="Hide password").click()
+        expect(page.locator("[name=password]")).to_have_attribute("type", "password")
+        page.click('[data-act="signup"]')
+        assert page.locator("#content").evaluate("el=>el.scrollWidth<=el.clientWidth+1"), width
+        page.keyboard.press("Escape")
+        expect(page.locator("#panel")).to_be_hidden()
+        page.locator("#ask input").fill("help me choose")
+        page.click("#ask button")
+        expect(page.locator("#announcement")).to_contain_text("light or a filling")
+        page.get_by_role("button", name="Something light", exact=True).click()
+        expect(page.locator(".pick").first).to_be_visible()
+        for selector in ("#content", "#actions"):
+            assert page.locator(selector).evaluate("el=>el.scrollWidth<=el.clientWidth+1"), (width, selector)
+        expect(page.locator(".chatbar input")).to_be_editable()
+        page.click('[data-act="close"]')
+    page.close()
+    print("ACCOUNT AND CHAT LAYOUT PASSED")
+
+
 def exercise(page):
     page.route("**/api/restaurants?*", lambda route: route.fulfill(status=503, json={}), times=3)
     page.goto("http://127.0.0.1:8000/")
@@ -69,6 +97,7 @@ if __name__ == "__main__":
             if os.getenv("CHECK_DASHBOARD"):
                 check_dashboard(browser.new_page())
             check_wake(browser.new_page())
+            check_panels(browser.new_page())
             exercise(browser.new_page(reduced_motion="reduce"))
         finally:
             browser.close()

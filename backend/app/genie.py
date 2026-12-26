@@ -12,6 +12,7 @@ CUISINES = {"north indian", "south indian", "biryani", "chinese", "healthy",
             "seafood", "desserts", "street food"}
 # The dataset has dish names but no portion weights or nutrition information.
 CRAVINGS = {
+    "lighter": ("idli", "salad", "upma", "sprouts"),
     "filling": ("thali", "biryani", "bhature", "paratha", "khichdi", "bowl"),
     "sweet": ("brownie", "jamun", "custard", "rasmalai", "chikki"),
     "crunchy": ("puri", "chikki", "chaat"),
@@ -266,6 +267,10 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
         if proposal and text in dialogue.SOCIAL:
             state["proposal"] = proposal
         return answer(*interruption)
+    if text in {"light", "light meal", "something light", "a light meal"}:
+        text = "show me lighter"
+    if text in {"a filling meal", "filling meal"}:
+        text = "show me filling"
     if text == "ambiguous correction":
         return clarify("Which dish and final quantity should I use?")
     if text == "start over":
@@ -308,6 +313,8 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
         return result
     text = normalize(spoken_request(text))
     text = followups.SHORTCUTS.get(text, text)
+    if re.search(r"\b(?:or|ya)\b", text) and not re.search(r"\b(?:without|no|avoid|allergic|free)\b", text):
+        return clarify("Which one would you prefer? I’ll wait before adding anything.")
     if text == "unsupported number":
         return clarify("What whole number of portions and rupee limit should I use?")
     if re.search(r"\bvegan\b", text):
@@ -735,7 +742,15 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
                 parsed.quick |= request.quick
                 parsed.quantity = request.quantity
                 request, read_only, source = parsed, True, "groq"
-                choices = await matches_for(call, request, min(available, request.budget - cart["total"]))
+                limit = min(available, request.budget - cart["total"])
+                choices = await matches_for(call, request, limit)
+                if names:
+                    # A restaurant or cuisine name can also match a search. Require the
+                    # exact menu base name and re-check the original candidate set.
+                    original = {d["dish_id"] for d in eligible}
+                    choices = [d for d in choices if d["dish_id"] in original
+                               and d["name"].split(" (", 1)[0] == parsed.query
+                               and d["price"] * request.quantity <= limit]
         if not choices:
             if available > 0 and request.query and specific:
                 return unavailable(state, request, version, available,
@@ -747,7 +762,10 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
             result["reply"] = "I’d suggest " + result["reply"]
             return result
         if read_only:
-            return offer(state, request, choices, version, source)
+            result = offer(state, request, choices, version, source)
+            if source == "groq":
+                result["reply"] = "My closest menu match is " + result["reply"]
+            return result
         dish = choices[0]
     await call("add_to_cart", dish_id=dish["dish_id"], quantity=request.quantity,
                expected_version=version, max_total=request.budget)
