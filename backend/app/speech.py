@@ -1,6 +1,8 @@
 """Recognize conversational requests without expanding the checkout vocabulary."""
 import re
 
+from .spoken_limits import normalize_limits
+
 
 GREETING = re.compile(
     r"^(?:hey|hi|hello|हे|हाय)[\s,]+(?:genie|geine|gennie|geni|jeannie|jini|जीनी|जिनी|जिन्नी)"
@@ -23,6 +25,11 @@ def conversational(text):
     text = GREETING.sub("", text).replace("’", "'").rstrip(" ,?.!।")
     text = re.sub(r"^(?:please |pls |plz )?(?:(?:can|could|would) you (?:please )?)?", "", text)
     text = re.sub(r"[, ]+(?:please|pls|plz|for me|thanks|yaar|bhai)$", "", text)
+    text = normalize_limits(text)
+    text = re.sub(r"\b(?:a couple of|a pair of)\b", "two", text)
+    text = re.sub(r"^(?:could i have|i'd love|let me have|could i get) ", "i want ", text)
+    text = re.sub(r"^(?:actually|sorry|wait)[, ]+(?:just |only )?(" + COUNT + r")(?: instead)?$", r"make it \1", text)
+    text = re.sub(r"^(?:let's go with|i'll go with|i'll have) (?:the )?(first|second|third) one$", r"add option \1", text)
     if CANCEL.fullmatch(text):
         return "cancel my order"
     if TRACK.fullmatch(text):
@@ -47,6 +54,9 @@ def conversational(text):
 # Match whole dish names so a transcription fix cannot rewrite a restriction.
 DISH_NAMES = {
     "dosa": ("dosa", "dosai", "dosha", "dosey", "दोसा", "डोसा"),
+    "masala dosa": ("masala dosai", "masala dosha", "masala dose"),
+    "gulab jamun": ("gulaab jamun", "gulab jamoon", "गुलाब जामुन"),
+    "paneer": ("panir", "पनीर"),
     "idli": ("idly", "idlis", "इडली"),
     "sambar": ("sambhar", "sambaar", "सांभर"),
     "biryani": ("biriyani", "briyani", "बिरियानी"),
@@ -64,7 +74,7 @@ DISH = re.compile(r"(?<!\w)(?:" + "|".join(map(re.escape, ALIASES)) + r")(?!\w)"
 COUNT = r"(?:one|two|three|four|[1-9]\d?)"
 CORRECTION = re.compile(
     rf"((?:order|show me|add|get me|i want) )(?:{COUNT} |a )?(.+?)[, ]+"
-    rf"(?:actually|sorry|wait|i mean)[, ]+(?:make (?:it|that) )?({COUNT})"
+    rf"(?:actually|sorry|wait|i mean|no i mean)[, ]+(?:make (?:it|that) |just )?({COUNT})(?: instead)?"
     r"(?: (under ₹?\d+))?"
 )
 

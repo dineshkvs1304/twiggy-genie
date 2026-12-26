@@ -254,7 +254,8 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
         return answer("stopped", "Checkout stopped. Your cart is unchanged. No earlier order was cancelled.")
     if text in {"stop", "cancel"} and not approval and state.get("order"):
         return clarify("Do you mean the last order in this chat? Say “cancel my order” to cancel it.")
-    if text in {"no", "nahi", "stop", "cancel", "नहीं"}:
+    if text in {"no", "nahi", "stop", "cancel", "नहीं", "hold on", "not yet", "wait",
+                "don't place it", "don't place the order", "don't order", "do not order", "abhi nahi"}:
         return answer("stopped", "Checkout stopped. Your cart is unchanged.")
     text = normalize(spoken_request(text))
     text = followups.SHORTCUTS.get(text, text)
@@ -304,6 +305,12 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
     cart = await call("view_cart")
     items, version = cart["items"], cart["version"]
     if proposal:
+        reference = followups.option_question(text)
+        if reference:
+            index, text = reference
+            if index >= len(proposal["options"]) or proposal["version"] != version:
+                return clarify("That option is unavailable. What should I search for?")
+            proposal["selected"] = index
         info = followups.details(text, proposal)
         if info:
             if proposal["version"] != version:
@@ -379,11 +386,11 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
         refined = await refine_search(call, state, proposal or retry, text, cart)
         if refined:
             return refined
-    if proposal and text in {"cheapest", "fastest", "best rated", "add the cheapest", "add the fastest"}:
+    ranking = text.removeprefix("add the ")
+    if proposal and ranking in followups.RANK:
         options = proposal.get("options", [])
         if options:
-            metric = "eta_minutes" if "fastest" in text else "rating" if "rated" in text else "price"
-            rank = -1 if metric == "rating" else 1
+            metric, rank = followups.RANK[ranking]
             number = min(range(len(options)), key=lambda n: rank * options[n][metric])
             if not text.startswith("add "):
                 if proposal["version"] != version:
@@ -489,6 +496,17 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
         await call("update_cart", dish_id=item["dish_id"], quantity=count,
                    expected_version=version, max_total=cap)
         return await preview(call, state, seal)
+    if text in {"one more", "add one more", "add another one", "1 aur", "order 1 aur",
+                "one less", "one fewer", "remove one", "1 kam karo"}:
+        if proposal or len(items) != 1:
+            return clarify("Which dish and final quantity should I use?")
+        delta = -1 if text in {"one less", "one fewer", "remove one", "1 kam karo"} else 1
+        quantity = items[0]["quantity"] + delta
+        if quantity == 0:
+            return clarify("That is the last portion. Say “remove it” to empty the cart. What would you like to do?")
+        if quantity > 99:
+            return clarify("How many portions should I use, up to 99?")
+        text = f"make it {quantity}"
     targeted = followups.cart_edit(text, items)
     if targeted:
         text, line = targeted
@@ -577,7 +595,9 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
         reply = (f'Lowest price: {cheapest["name"]} at ₹{cheapest["price"] * count}. '
                  f'Fastest: {fastest["name"]} in {fastest["eta_minutes"]} min. '
                  'These picks fit your saved diet, allergen filters and remaining budget.')
-        return answer("suggestion", reply, options=options, quantity=count, dish=options[0], source="local")
+        selected = options[proposal.get("selected", 0)]
+        reply += f' Your current pick is {selected["name"]}.'
+        return answer("suggestion", reply, options=options, quantity=count, dish=selected, source="local")
     index = proposal.get("selected", 0) if proposal and text == "add it" else selection(text)
     refine = text in {"something cheaper", "cheaper", "lower price", "show cheaper options"}
     if index is not None or refine:
@@ -592,7 +612,7 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
             if not choices:
                 state["proposal"] = proposal
                 return answer("suggestion", "No cheaper match. Your previous options are still available.",
-                              options=options, dish=options[0], quantity=request.quantity, source="local")
+                              options=options, dish=reference, quantity=request.quantity, source="local")
             return offer(state, request, sorted(choices, key=lambda d: d["price"]), version, "local")
         if index >= len(options):
             return clarify("That option is unavailable. What else should I look for?")

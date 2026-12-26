@@ -17,6 +17,17 @@ def check(client):
         return result
 
     try:
+        options = ask("Hey Genie, show me dosa under five hundred rupees", "suggestion")["options"]
+        assert len(options) >= 2
+        chosen = options[1]
+        info = ask("Does the second one contain peanuts?", "suggestion")
+        assert info["dish"] == chosen and "peanut" in info["reply"].lower()
+        assert ask("Compare these", "suggestion")["dish"] == chosen
+        assert ask("What did I choose?", "suggestion")["dish"] == chosen
+        mildest = ask("Which one is the mildest?", "suggestion")["dish"]
+        assert mildest["spice_level"] == min(d["spice_level"] for d in options)
+        assert not client.get("/api/cart").raise_for_status().json()["items"]
+        ask("start over", "stopped")
         picks = ask("I'm hungry, get me something filling under ₹400 without peanuts", "suggestion")
         assert all(d["price"] <= 400 and "peanut" not in d["allergens"] for d in picks["options"])
         chosen = ask("cheapest", "suggestion")["dish"]

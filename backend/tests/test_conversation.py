@@ -73,6 +73,35 @@ class ConversationTests(unittest.IsolatedAsyncioTestCase):
     async def ask(self, message):
         return await turn(message, self.state, self.tool, str, str)
 
+    async def test_spoken_budget_and_eta(self):
+        for text, cap, eta in [
+            ("show me two dosas under three hundred and fifty rupees in twenty-five minutes", 175, 25),
+            ("show me dosa below two hundred in half an hour", 200, 30),
+            ("mujhe do dosa teen sau rupaye ke andar", 150, None),
+            ("show me dosa under two thousand five hundred", 500, None),
+        ]:
+            with self.subTest(text=text):
+                self.state.clear()
+                await self.ask(text)
+                self.assertEqual(self.calls[-1][1]["max_price"], cap)
+                self.assertEqual(self.calls[-1][1]["max_eta"], eta)
+
+    async def test_pointing_to_an_option_then_comparing(self):
+        options = (await self.ask("show me dosa"))["options"]
+        answer = await self.ask("Does the second one contain milk?")
+        self.assertIn("lists dairy", answer["reply"])
+        for message in ("compare these", "what did I choose?", "how much does it cost?"):
+            self.assertEqual((await self.ask(message))["dish"], options[1])
+        self.assertEqual((await self.ask("Which one is the spiciest?"))["dish"], options[0])
+        self.assertEqual((await self.ask("sabse kam teekha"))["dish"], options[1])
+        self.assertEqual((await self.ask("which one costs the least?"))["dish"], options[2])
+        self.assertTrue(all(name in {"view_cart", "search_restaurants"} for name, _ in self.calls))
+
+    async def test_correction_preserves_allergy(self):
+        result = await self.ask("show me two dosas without peanuts, actually just three instead")
+        self.assertEqual(result["quantity"], 3)
+        self.assertTrue(all("peanut" not in pick["allergens"] for pick in result["options"]))
+
     async def test_multiple_refinements(self):
         await self.ask("show two veg dosa under ₹400")
         await self.ask("also no peanuts")
@@ -163,3 +192,42 @@ class UsageTests(unittest.TestCase):
         from scripts.evaluate_genie import model_estimate
         row = dict(model_attempts=0, usage=[], errors=[])
         self.assertEqual(model_estimate([row])["estimated_model_cost_usd"], 0)
+
+
+class SpokenFollowups(unittest.IsolatedAsyncioTestCase):
+    async def test_relative_quantity_requires_fresh_preview(self):
+        for phrase, expected in (("one more", 3), ("ek aur", 3), ("ek aur add karo", 3), ("one fewer", 1), ("ek kam karo", 1)):
+            with self.subTest(phrase=phrase):
+                item = dict(name="Dosa", dish_id="D0001", quantity=2, price=100, line_total=200)
+                cart = dict(items=[item], version=3, remaining=300, total=200, budget=500)
+                preview = dict(items=[dict(item, quantity=expected)], total=expected * 100,
+                               confirmation_id="fresh", eta_minutes=20)
+                tool = AsyncMock(side_effect=[cart, {}, preview])
+                state = {"approval": "expired"}
+                result = await turn(phrase, state, tool, str, str)
+                self.assertEqual(result["status"], "preview")
+                self.assertEqual(state["approval"], "fresh")
+                tool.assert_any_await("update_cart", dish_id="D0001", quantity=expected, expected_version=3)
+
+    async def test_ambiguous_limits_never_add(self):
+        for text in ("order dosa under two hundred and two idlis",
+                     "order dosa under three hundred and twenty minutes",
+                     "order dosa under five five rupees"):
+            tool = AsyncMock()
+            result = await turn(text, {}, tool, str, str)
+            self.assertEqual(result["status"], "clarify")
+            tool.assert_not_awaited()
+
+    async def test_pauses_revoke_consent(self):
+        for phrase in ("wait", "hold on", "abhi nahi", "don't place it", "not yet"):
+            state = {"approval": "prior", "high": True}
+            tool = AsyncMock()
+            self.assertEqual((await turn(phrase, state, tool, str, str))["status"], "stopped")
+            self.assertEqual((await turn("yes", state, tool, str, str))["status"], "clarify")
+            tool.assert_not_awaited()
+
+    async def test_multiple_lines_require_clarification(self):
+        tool = AsyncMock(return_value={"items": [{"dish_id": "A"}, {"dish_id": "B"}], "version": 4})
+        result = await turn("add one more", {}, tool, str, str)
+        self.assertEqual(result["status"], "clarify")
+        tool.assert_awaited_once_with("view_cart")

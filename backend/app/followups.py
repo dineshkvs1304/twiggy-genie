@@ -3,6 +3,17 @@ import re
 from .genie_intent import ALIASES, TAGS
 
 SHORTCUTS = {
+    "which one is the cheapest": "cheapest", "which one costs the least": "cheapest",
+    "which one will arrive first": "fastest", "which one arrives first": "fastest",
+    "which one is the fastest": "fastest", "which one is rated highest": "best rated",
+    "which one is the mildest": "mildest", "which one is less spicy": "mildest",
+    "which one is the spiciest": "spiciest", "sabse mild": "mildest",
+    "kitna time lagega": "how long will it take",
+    "does it have any allergens": "show allergens", "how much does it cost": "what is its price",
+    "how much will it cost": "what is its price", "how long does delivery take": "how long will it take",
+    "what's the difference": "compare them", "compare these": "compare them",
+    "how much money do i have left": "what's my budget", "what did i choose": "what did i pick",
+    "go with this one": "add it", "add that to my cart": "add it",
     "vegetarian obviously": "vegetarian", "something spicy": "spicy",
     "something mild": "mild", "a little less spicy": "mild",
     "what's the total": "cart", "okay show me the final bill": "preview",
@@ -25,6 +36,25 @@ INFO = re.compile(
     r"|is it (?:veg|vegetarian|jain|spicy)|(?:show |check )?allergens"
     r"|does (?:it|this|that) (?:have|contain|include) (.+)"
 )
+
+
+RANK = {
+    "cheapest": ("price", 1), "fastest": ("eta_minutes", 1),
+    "best rated": ("rating", -1), "mildest": ("spice_level", 1),
+    "spiciest": ("spice_level", -1),
+}
+REFERENCE = re.compile(r"\b(?:the )?(first|second|third|1|2|3) (?:one|option|dish)\b|\boption (1|2|3)\b")
+
+
+def option_question(text):
+    """Resolve a single named option only for read-only questions."""
+    match = REFERENCE.search(text)
+    if not match or REFERENCE.search(text, match.end()):
+        return None
+    question = text[:match.start()] + "it" + text[match.end():]
+    question = SHORTCUTS.get(question, question)
+    if INFO.fullmatch(question):
+        return ORDINAL[match[1] or match[2]], question
 
 
 def details(text, proposal):
