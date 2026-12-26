@@ -375,6 +375,17 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
     if len(items) == 1 and re.fullmatch(r"make it (one|two|three|four|[1-9]\\d?) dosas?", text) and "dosa" in items[0]["name"].casefold():
         text = "make it " + text.split()[2]
         proposal = retry = None
+    if EDIT.fullmatch(text) and not proposal and len(items) == 1:
+        match = EDIT.fullmatch(text)
+        amount = match[1] or match[2]
+        count = WORDS.get(amount) or int(amount)
+        item = items[0]
+        if not count:
+            return clarify("Would you like to remove this item?")
+        if item["price"] * count > cart["budget"] - cart["total"] + item["line_total"]:
+            return clarify("That quantity would go over budget. How many should I use?")
+        await call("update_cart", dish_id=item["dish_id"], quantity=count, expected_version=version)
+        return await preview(call, state, seal)
     if proposal:
         reference = followups.option_question(text)
         if reference:

@@ -20,5 +20,5 @@ class QuantityDialogueTests(IsolatedAsyncioTestCase):
         ]:
             state = {"approval": "old"}
             result = await turn(message, state, call, str, str)
-            self.assertIn(expected, result["reply"])
+            self.assertIn(expected, result["reply"], message)
             self.assertNotIn("approval", state)
