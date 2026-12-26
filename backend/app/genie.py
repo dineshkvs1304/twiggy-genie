@@ -261,6 +261,8 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
         state.pop("preferences", None)
         return answer("placed", f'Simulated order placed for ₹{receipt["total"]}.', order=receipt)
     # Only the literal replies above can authorize a purchase.
+    # Strip acknowledgement prefixes only after the literal checkout consent check.
+    text = re.sub(r"^(?:ok|okay)[, ]+(?=(?:change|set|make) )", "", text)
     text = conversational(text)
     interruption = dialogue.boundary(text)
     if interruption:
@@ -360,6 +362,19 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
 
     cart = await call("view_cart")
     items, version = cart["items"], cart["version"]
+    quantity_request = re.fullmatch(r"(?:change|set) (?:the )?quantity(?: to (one|two|three|four|[1-9]\\d?))?", text)
+    if quantity_request:
+        if not items:
+            return clarify("Your cart is empty. Which dish would you like?")
+        if not quantity_request[1]:
+            return clarify("How many portions would you like? Say “change quantity to 2”.")
+        text = "make it " + quantity_request[1]
+        proposal = retry = None
+    if re.fullmatch(r"make it (?:to )?(?:dosa|dosas|doses)", text):
+        return clarify("Did you mean two dosas, or a different quantity? Please specify the number.")
+    if len(items) == 1 and re.fullmatch(r"make it (one|two|three|four|[1-9]\\d?) dosas?", text) and "dosa" in items[0]["name"].casefold():
+        text = "make it " + text.split()[2]
+        proposal = retry = None
     if proposal:
         reference = followups.option_question(text)
         if reference:
@@ -686,6 +701,8 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
             if re.search(r"\b(allergic|allergy|without|avoid|free|no)\b", text):
                 return clarify("I can’t verify that restriction from the menu. Which listed allergen should I exclude?")
             return clarify()
+        if cart.get("profile_diet") in {"veg", "jain", "eggetarian"} and (request.nonveg or re.match(r"^(?:chicken|mutton|fish|prawn|beef|pork)\\b", request.query)):
+            return clarify("Your saved diet does not allow non-vegetarian dishes. I can suggest compatible alternatives instead. Your cart is unchanged.")
         available = min(cart["budget"], request.budget or cart["budget"]) - cart["total"]
         choices = await matches_for(call, request, available)
         read_only = not re.match(r"^(order|get me|add |i want )", text)

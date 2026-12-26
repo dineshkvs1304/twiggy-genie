@@ -57,6 +57,7 @@ class Basket(BaseModel):
     eligible: bool
     blocked_reasons: list[str]
     requires_high_value_ack: bool
+    profile_diet: str | None = None
 
 
 class CartError(Exception):
@@ -91,7 +92,7 @@ def snapshot(db, uid, quantities, cap, version):
     return Basket(version=version, items=lines, total=total, budget=budget,
                   remaining=budget-total, item_count=sum(quantities.values()),
                   eta_minutes=eta, eligible=not reasons, blocked_reasons=reasons,
-                  requires_high_value_ack=total > 2000)
+                  requires_high_value_ack=total > 2000, profile_diet=user.diet)
 
 
 def locked_cart(db, uid, *, read=False):
