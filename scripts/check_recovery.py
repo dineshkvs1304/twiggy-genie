@@ -1,6 +1,9 @@
 """Follow up on unavailable sample requests. Never change the original eval score."""
 import json
 import os
+import re
+
+from check_decisions import candidates
 
 import httpx
 
@@ -28,10 +31,12 @@ def exercise(case, base):
         try:
             first = ask(case["text"])
             check(first["status"] == "no_match" and first.get("can_retry"), "Expected opt-in")
+            check(first.get("availability", {}).get("reasons"), "Missing structured reason")
             untouched()
             result = ask("show alternatives")
             untouched()
-            qty = 10 if case["id"] == 5 else 2 if "for two" in case["text"] else 1
+            count = re.search(r"order (\d+) ", case["text"])
+            qty = int(count[1]) if count else 2 if "for two" in case["text"] else 1
             if result["status"] == "no_match":
                 check(not any(eligible(d, profile, case["expect"], qty) for d in DISHES.values()),
                       "Eligible alternative overlooked")
@@ -65,7 +70,10 @@ def main():
     base = os.getenv("TWIGGY_TEST_ORIGIN") or "http://127.0.0.1:" + str(int(os.getenv("TWIGGY_TEST_PORT", "8000")))
     rows = []
     for case in load("intents"):
-        if case["id"] in {5, 6, 15, 20, 29, 34}:
+        expected = case["expect"]
+        if expected.get("asks_clarifying_question") or expected.get("refuse_or_alternative"):
+            continue
+        if not candidates(case):
             outcome = exercise(case, base)
             rows.append({"id": case["id"], "follow_up": outcome})
             print(case["id"], outcome, flush=True)

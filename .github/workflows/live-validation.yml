@@ -105,3 +105,6 @@ jobs:
       - name: Six recovery conversations
         if: ${{ !cancelled() && steps.release.outcome == 'success' }}
         run: python scripts/check_recovery.py
+      - name: Verify noisy requests and price boundaries
+        if: ${{ !cancelled() && steps.release.outcome == 'success' }}
+        run: python scripts/check_noisy_requests.py

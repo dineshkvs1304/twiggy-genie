@@ -1,4 +1,4 @@
-"""Exercise all fifteen tools over Streamable HTTP on the Twiggy simulator."""
+"""Exercise all sixteen tools over Streamable HTTP on the Twiggy simulator."""
 import asyncio
 import os
 from contextlib import asynccontextmanager
@@ -49,6 +49,8 @@ async def run():
         check(REQUIRED <= {t.name for t in tools}, "Required tools missing")
         check(all(t.inputSchema and t.outputSchema for t in tools), "Missing schema")
         print(f"PASS | {len(tools)} tools, 8 mandatory, typed inputs and outputs")
+        info = await call(a, "explain_availability", request={"query": "masala dosa", "quantity": 2, "budget": 1})
+        check("BUDGET_LIMIT" in info["reasons"] and info["minimum_total"] > 1, "Minimum price")
         empty = await call(a, "view_cart")
         await call(a, "add_bundle", "ALLERGEN_CONFLICT", quantities={"D0009": 1, "D0010": 1},
                    expected_version=empty["version"])

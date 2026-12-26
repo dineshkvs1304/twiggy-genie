@@ -67,7 +67,8 @@ class TransportTests(TestCase):
 
     def test_discovery(self):
         tools = self.rpc(token=self.token).json()["result"]["tools"]
-        self.assertEqual(len(tools), 15)
+        self.assertEqual(len(tools), 16)
+        self.assertIn("explain_availability", {t["name"] for t in tools})
         self.assertIn("keep_cart_item", {t["name"] for t in tools})
         self.assertIn("get_recommendations", {t["name"] for t in tools})
         self.assertTrue(all(t["outputSchema"]["type"] == "object" for t in tools))

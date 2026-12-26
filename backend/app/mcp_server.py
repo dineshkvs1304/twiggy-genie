@@ -16,14 +16,14 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
-from . import orders, recommendations
+from . import orders, recommendations, recovery
 from .auth_key import signing_key
 from .cart import Add, Basket, Bundle, CartError, Command, DishId, Replace, SetQuantity, Version, change, view_cart
 from .checkout import AdditionalApproval, Place, Preview, Receipt, place_order, preview_order
 from .database import engine
-from .discovery import Filters, discover
+from .discovery import Filters, discover, distance_km, travel_minutes
 from .menu import Menu, get_menu
-from .models import Address, User
+from .models import Address, Dish, Restaurant, User
 from .sessions import resolve
 
 
@@ -90,6 +90,8 @@ def output_schema(model):
 # Both checkout responses have a top-level object. Keep that constraint explicit for MCP.
 placement = {"type": "object", "oneOf": [output_schema(Receipt), output_schema(AdditionalApproval)]}
 TOOLS = {
+    "explain_availability": (recovery.Explain, recovery.Availability,
+                             "Read local constraints and minimum prices for a request. Does not edit the cart."),
     "get_recommendations": (Command, recommendations.Recommendations,
                             "Read eligible meal suggestions and the current user's usual if enabled."),
     "search_restaurants": (Filters, Results, "Find open local restaurants and compatible dishes. Prices in INR, ETA in minutes."),
@@ -121,10 +123,16 @@ async def list_tools():
 def dispatch(db, uid, name, body):
     if name == "get_recommendations":
         return recommendations.recommend(db, uid)
-    if name in ("search_restaurants", "get_menu"):
+    if name in ("search_restaurants", "get_menu", "explain_availability"):
         user = db.get(User, uid)
         address = db.execute(select(Address).where(
             Address.user_id == uid, Address.is_default.is_(True))).scalar_one()
+        if name == "explain_availability":
+            cart = view_cart(db, uid)
+            stmt = select(Restaurant, Dish).join(Dish).where(Restaurant.city == address.city)
+            rows = ((r, d, d.prep_minutes + travel_minutes(distance_km(address, r)))
+                    for r, d in db.execute(stmt))
+            return recovery.diagnose(user, address.city, cart, body, rows)
         if name == "search_restaurants":
             return Results.model_validate(discover(db, user, address, body))
         result = get_menu(db, user, address, body.restaurant_id)

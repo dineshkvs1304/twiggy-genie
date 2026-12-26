@@ -37,12 +37,12 @@ function inspect(headers) {
       return JSON.parse(output);
     }
     const list = run("tools/list");
-    assert.equal(list.tools.length, 15);
+    assert.equal(list.tools.length, 16);
     const suggestions = run("tools/call", "--tool-name", "get_recommendations");
     assert.equal(suggestions.structuredContent.enabled, false);
     const cart = run("tools/call", "--tool-name", "view_cart");
     assert.equal(cart.structuredContent.total, 0);
-    console.log("PASS | Inspector CLI discovered 15 tools and read an empty cart");
+    console.log("PASS | Inspector CLI discovered 16 tools and read an empty cart");
   } finally {
     rmSync(dir, {recursive:true, force:true});
   }
@@ -65,7 +65,7 @@ async function verify() {
     if (!demo) inspect(headers);
     await client.connect(new StreamableHTTPClientTransport(endpoint, {requestInit:{headers}}));
     const {tools} = await client.listTools();
-    assert.equal(tools.length, 15);
+    assert.equal(tools.length, 16);
     async function tool(name, args={}, expectedError) {
       const result = await client.callTool({name, arguments:args});
       if (expectedError) {

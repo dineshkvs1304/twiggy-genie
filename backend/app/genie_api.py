@@ -18,7 +18,8 @@ from starlette.concurrency import run_in_threadpool
 
 from .cart import Command
 from .database import engine
-from .genie import Rejected, answer, turn
+from .genie import CRAVINGS, Rejected, answer, turn
+from .recovery import explain
 from .models import Conversation
 from .sessions import resolve
 
@@ -85,6 +86,17 @@ async def chat(message, token, key, *, emit=None):
                     result = await turn(message, state, call,
                                         lambda s: box.encrypt(s.encode()).decode(),
                                         lambda s: box.decrypt(s.encode(), ttl=300).decode(), emit=emit)
+                    retry = state.get("retry")
+                    if result.get("can_retry") and retry:
+                        target = retry["request"]["query"]
+                        if target and target not in CRAVINGS:
+                            details = await call("explain_availability", request=retry["request"],
+                                                 restaurant=retry.get("restaurant", False))
+                            result["availability"] = details
+                            retry["similar_restaurant"] = details.get("similar_restaurant")
+                            reason = explain(details, target)
+                            if reason:
+                                result["reply"] = reason + " Your cart is unchanged. Show other dishes with the same limits?"
                 except (Rejected, InvalidToken):
                     result = answer("blocked", "That action was blocked. Check your cart, budget and preview.")
     except asyncio.CancelledError:

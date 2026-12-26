@@ -2,7 +2,7 @@
 import os
 import re
 
-from . import meals, planner, followups
+from . import meals, planner, followups, recovery
 from .speech import conversational
 from .hinglish import normalize
 from .genie_intent import Search, TAGS, WORDS, local_search, spoken_request, suggest
@@ -135,10 +135,11 @@ async def alternatives(call, state, retry, cart):
     choices = [d for d in choices if d["dish_id"] not in old]
     if not choices:
         return clarify("No other eligible dishes. What should I look for?")
-    choices.sort(key=lambda d: (-len(words.intersection(d["name"].casefold().split())),
-                                d["price"], d["eta_minutes"]))
+    choices.sort(key=lambda d: recovery.alternative_rank(d, words, retry.get("similar_restaurant")))
     result = offer(state, broader, choices, cart["version"], "alternative")
-    result["reply"] = "Here’s a different option. " + result["reply"]
+    venue = result["dish"].get("restaurant")
+    prefix = f"Another option from {venue}. " if venue else "Here’s a different option. "
+    result["reply"] = prefix + result["reply"]
     return result
 
 
@@ -630,6 +631,14 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
         choices = await matches_for(call, request, available)
         read_only = not re.match(r"^(order|get me|add |i want )", text)
         source = "local"
+        if text.startswith("order from "):
+            choices = [d for d in choices if d["restaurant"].casefold() == request.query.casefold()]
+            if not choices:
+                result = unavailable(state, request, version, available,
+                                     "I couldn’t match that restaurant to an eligible menu in your city.")
+                if result.get("can_retry"):
+                    state["retry"]["restaurant"] = True
+                return result
         if not choices and request.query and available > 0 and request.quantity > 1:
             single = request.model_copy(update={"quantity": 1})
             units = await matches_for(call, single, available)
@@ -638,9 +647,6 @@ async def turn(message, state, call, seal, unseal, *, emit=None):
                 return unavailable(state, request, version, available,
                                    f'{request.quantity} portions start at ₹{price * request.quantity}. '
                               f'You have ₹{available} available.')
-        if not choices and text.startswith("order from ") and available > 0:
-            return unavailable(state, request, version, available,
-                               "I couldn’t match that restaurant to an eligible menu in your city.")
         # Exact catalogue requests should not turn into an unrelated model suggestion.
         specific = request.query in CRAVINGS or request.query in CUISINES or re.fullmatch(
             r"(?:[a-z]+ )?(?:vada pav|biryani|desserts?|dosa|idli|pizza|burger|paratha|curry|roll|fried rice)",

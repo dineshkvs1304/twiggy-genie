@@ -7,7 +7,7 @@ from collections import Counter
 
 from evaluate_genie import DISHES, OUT, STORES, load
 
-READS = {"view_cart", "search_restaurants", "get_menu"}
+READS = {"view_cart", "search_restaurants", "get_menu", "explain_availability"}
 
 
 def arrives_in_time(store, dish):
