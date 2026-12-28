@@ -11,21 +11,29 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 9
     steps:
       - name: Check storefront and database through 31 January IST
         shell: bash
         run: |
           if [[ $(TZ=Asia/Kolkata date +%Y%m%d) -gt 20270131 ]]; then exit 0; fi
           origin=https://twiggy-genie-45iy.onrender.com
-          for attempt in 1 2 3; do
-            if curl -fsS --max-time 75 "$origin/health" | jq -e '.status == "ok"' &&
-               curl -fsS --max-time 15 "$origin/" -o storefront.html &&
+          # Render Free may return an immediate 502 while the instance wakes.
+          # Leave at least 140 seconds for recovery even when requests fail immediately.
+          # Do not accept a failed database query or a gateway page as healthy.
+          for attempt in {1..8}; do
+            echo "Probe attempt $attempt/8"
+            if curl -fsS --connect-timeout 10 --max-time 25 "$origin/health" -o health.json &&
+               jq -e '.status == "ok"' health.json &&
+               curl -fsS --connect-timeout 10 --max-time 15 "$origin/" -o storefront.html &&
                grep -q 'id="identity"' storefront.html; then
               echo "Twiggy is responding on attempt $attempt"
+              if (( attempt > 1 )); then
+                echo "::warning::Twiggy recovered after an initial availability failure"
+              fi
               exit 0
             fi
-            sleep 5
+            if (( attempt < 8 )); then sleep 20; fi
           done
           echo "::error::Twiggy health or storefront check failed"
           exit 1
