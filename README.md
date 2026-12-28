@@ -99,6 +99,12 @@ Run integration checks against a disposable seeded database. The original 40 sup
 
 The v0.16.2 simulator run passed 283 unit tests, 105 adversarial checks, 50 regression checks and 26 noisy-request checks. See the [simulator run](https://github.com/dineshkvs1304/twiggy-genie/actions/runs/51971226628). The [production validation run](https://github.com/dineshkvs1304/twiggy-genie/actions/runs/51971226590) also passed, including MCP Inspector, concurrent checkout, voice, account navigation, group ordering, memory and tracking. The frozen sample on the hosted service recorded 34/40 passes, zero constraint violations, 2.25 s mean latency and 3.60 s P95 latency. Six separate recovery conversations passed. These measurements describe the evaluation run, not a cold-start guarantee. The repository safety check scans full Git history for sensitive paths and known credential patterns, not every possible secret format.
 
+## Hosted availability checks
+
+The [availability workflow](https://github.com/dineshkvs1304/twiggy-genie/actions/workflows/availability.yml) checks the public storefront and the database-backed `/health` endpoint twice daily during the contest review window, through January 31, 2027 IST. It allows up to eight bounded attempts, with 20 seconds between failed probes, to accommodate idle-instance startup. A recovered probe produces a warning; a persistent gateway, database health, or storefront failure still fails the job.
+
+For an outage, inspect the failed probe logs and Render deployment events first. A deployment marked live is not sufficient evidence that the service is reachable. After recovery, rerun the availability job against the actual public URL. Render Free may spin down on inactivity; monitoring is not a guarantee of instant startup or uninterrupted availability. Keep hosting credentials and persistent Neon data unchanged when diagnosing an availability failure.
+
 ## Development and AI usage
 
 I worked on application code, local setup, manual debugging, interface design, feature selection, hosting configuration and hands-on testing. AI assisted with planning, implementation, debugging, automated tests and documentation. The [AI usage log](AI_USAGE.md) records these contributions in more detail.
