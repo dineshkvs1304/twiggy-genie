@@ -16,7 +16,7 @@ I built Twiggy Genie as a solo project using AI-assisted development. I designed
 | Area | AI assistance |
 |---|---|
 | Architecture support | Discussed implementation approaches, reviewed design choices and helped express the architecture in documentation. |
-| Core implementation | Suggested and generated substantial code for the MCP server, commerce and ordering flows, conversation and intent handling, and frontend features. |
+| Core implementation | Assisted in writing and refining code for the MCP interface, commerce and ordering flows, conversation and intent handling, and frontend features, including generating substantial implementation code. |
 | Supporting implementation | Provided code examples, utility changes and step-by-step integration instructions to simplify repetitive development tasks. |
 | Debugging | Helped diagnose failing tests, quantity corrections, catalogue matching, and deployment errors; proposed fixes and supplied updated code where needed. |
 | Testing | Helped write and extend automated checks, interpret results, and validate the deployed application. |
@@ -32,7 +32,3 @@ The original evaluation dataset was retained. Its six unsuccessful cases were no
 ## AI inside Genie
 
 Genie uses local rules for common requests and optional Groq inference for supported descriptions and contextual edits. The model does not directly authorise purchases. Catalogue validation, cart versions, dietary restrictions, budgets and checkout confirmation are enforced in application code.
-
----
-
-*Documentation clarified on 28 December 2026 to distinguish project ownership, personal contributions and AI assistance. This clarification does not change the submitted application's features or evaluation results.*
